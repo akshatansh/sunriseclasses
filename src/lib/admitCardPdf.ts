@@ -224,7 +224,7 @@ function drawInstitutionalHeader(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(200, 215, 240);
-  doc.text('Main Market, Champanagar, Purnia (Bihar) - 854330  |  Helpline: +91 99731 52070', textX, 28, { align: 'center' });
+  doc.text('Main Market, Champanagar, Purnia (Bihar) - 854201  |  Helpline: +91 99731 52070', textX, 28, { align: 'center' });
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);

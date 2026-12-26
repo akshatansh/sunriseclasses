@@ -313,7 +313,7 @@ export default function ScholarshipPage() {
                 सनराइज क्लासेज एवं अकादमी
               </div>
               <div className="text-xs text-blue-200 mt-0.5">
-                Main Market, Champanagar, Purnia — Bihar — 854330
+                Main Market, Champanagar, Purnia — Bihar — 854201
               </div>
             </div>
           </div>
