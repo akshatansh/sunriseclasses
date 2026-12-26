@@ -80,6 +80,63 @@ export default function AdminSTSE() {
   const [marksInput, setMarksInput] = useState<string>('');
   const [savingMarks, setSavingMarks] = useState(false);
 
+  // Fast Quick Marks Entry (Type Roll No -> Marks -> Enter)
+  const [quickRoll, setQuickRoll] = useState('');
+  const [quickMarks, setQuickMarks] = useState('');
+  const [quickSaving, setQuickSaving] = useState(false);
+  const [quickFeedback, setQuickFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
+  const quickRollRef = useRef<HTMLInputElement>(null);
+  const quickMarksRef = useRef<HTMLInputElement>(null);
+
+  const quickMatch = useMemo(() => {
+    const raw = quickRoll.trim().toUpperCase();
+    if (!raw) return null;
+    // Exact match first, then suffix match (e.g. typing "105" matches "STSE-2028-105")
+    const exact = registrations.find((r) => r.roll_number?.toUpperCase() === raw);
+    if (exact) return exact;
+    if (/^\d+$/.test(raw)) {
+      return registrations.find((r) => r.roll_number?.endsWith(`-${raw}`)) || null;
+    }
+    return registrations.find((r) => r.roll_number?.toUpperCase().includes(raw)) || null;
+  }, [quickRoll, registrations]);
+
+  const handleQuickSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setQuickFeedback(null);
+    if (!quickMatch?.id) {
+      setQuickFeedback({ type: 'err', msg: `"${quickRoll}" से कोई रोल नंबर नहीं मिला।` });
+      return;
+    }
+    if (quickMatch.status === 'rejected') {
+      setQuickFeedback({ type: 'err', msg: `${quickMatch.roll_number} Rejected है — अंक सेव नहीं हो सकते।` });
+      return;
+    }
+    const marksNum = parseFloat(quickMarks);
+    if (isNaN(marksNum) || marksNum < 0 || marksNum > 50) {
+      setQuickFeedback({ type: 'err', msg: 'कृपया 0 से 50 के बीच सही अंक दर्ज करें।' });
+      quickMarksRef.current?.focus();
+      return;
+    }
+
+    setQuickSaving(true);
+    const ok = await updateSTSERegistrationMarks(quickMatch.id, marksNum);
+    setQuickSaving(false);
+    if (ok) {
+      setRegistrations((prev) =>
+        prev.map((r) => (r.id === quickMatch.id ? { ...r, marks_obtained: marksNum, status: 'evaluated' } : r))
+      );
+      setQuickFeedback({
+        type: 'ok',
+        msg: `सेव हो गया: ${quickMatch.roll_number} (${quickMatch.student_name}) — ${marksNum} / 50`,
+      });
+      setQuickRoll('');
+      setQuickMarks('');
+      quickRollRef.current?.focus();
+    } else {
+      setQuickFeedback({ type: 'err', msg: 'अंक सेव करने में समस्या आई। कृपया दोबारा कोशिश करें।' });
+    }
+  };
+
   // Actions
   const [calculatingRanks, setCalculatingRanks] = useState(false);
   const [togglingPhase, setTogglingPhase] = useState(false);
@@ -723,6 +780,104 @@ export default function AdminSTSE() {
             {config.results_released ? 'लॉक करें' : 'रिजल्ट LIVE करें'}
           </button>
         </div>
+      </div>
+
+      {/* FAST QUICK MARKS ENTRY BAR (Roll No -> Marks -> Enter) */}
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border-2 border-[#0f2a5c]/20 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-3">
+          <div className="text-sm font-extrabold text-[#0f2a5c]">
+            तेज़ नंबर एंट्री (Quick Marks Entry) — Excel की ज़रूरत नहीं!
+          </div>
+          <div className="text-[11px] text-slate-500">
+            रोल नंबर (सिर्फ़ <strong>101, 102...</strong>) लिखें → Enter → नंबर लिखें → Enter (सीधा सेव!)
+          </div>
+        </div>
+
+        <form onSubmit={handleQuickSave} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+          <div className="sm:col-span-4">
+            <label className="block text-[11px] font-bold text-slate-700 mb-1">रोल नंबर खोजें</label>
+            <input
+              ref={quickRollRef}
+              type="text"
+              placeholder="जैसे: 101 या STSE-2028-101"
+              value={quickRoll}
+              onChange={(e) => {
+                setQuickRoll(e.target.value);
+                setQuickFeedback(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && quickMatch) {
+                  e.preventDefault();
+                  quickMarksRef.current?.focus();
+                }
+              }}
+              className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-bold text-[#0f2a5c] focus:outline-none focus:border-[#0f2a5c]"
+            />
+          </div>
+
+          <div className="sm:col-span-3">
+            <label className="block text-[11px] font-bold text-slate-700 mb-1">अंक (0 से 50)</label>
+            <input
+              ref={quickMarksRef}
+              type="number"
+              step="0.5"
+              min={0}
+              max={50}
+              placeholder="जैसे: 42"
+              value={quickMarks}
+              onChange={(e) => setQuickMarks(e.target.value)}
+              className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:border-[#0f2a5c]"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <button
+              type="submit"
+              disabled={quickSaving || !quickMatch}
+              className="w-full py-2.5 bg-green-700 hover:bg-green-800 disabled:bg-slate-300 text-white font-bold rounded-xl text-sm transition-colors"
+            >
+              {quickSaving ? 'सेव...' : 'सेव करें'}
+            </button>
+          </div>
+
+          <div className="sm:col-span-3">
+            {quickMatch ? (
+              <div
+                className={`px-3 py-2 rounded-xl border text-xs leading-tight ${
+                  quickMatch.status === 'rejected'
+                    ? 'bg-red-50 border-red-300 text-red-800'
+                    : 'bg-blue-50 border-blue-200 text-[#0f2a5c]'
+                }`}
+              >
+                <div className="font-extrabold truncate">{quickMatch.student_name}</div>
+                <div className="text-[10px] text-slate-600 truncate">
+                  {quickMatch.roll_number} • {(quickMatch.class_target || '10th').split(' (')[0]}
+                  {typeof quickMatch.marks_obtained === 'number' ? ` • अभी: ${quickMatch.marks_obtained}/50` : ''}
+                </div>
+              </div>
+            ) : quickRoll.trim() ? (
+              <div className="px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-xs text-amber-800 font-medium">
+                कोई छात्र नहीं मिला
+              </div>
+            ) : (
+              <div className="px-3 py-2 rounded-xl border border-dashed border-slate-200 text-[11px] text-slate-400 text-center">
+                यहाँ छात्र का नाम दिखेगा
+              </div>
+            )}
+          </div>
+        </form>
+
+        {quickFeedback && (
+          <div
+            className={`mt-2.5 px-3 py-2 rounded-lg text-xs font-bold ${
+              quickFeedback.type === 'ok'
+                ? 'bg-green-50 border border-green-300 text-green-800'
+                : 'bg-red-50 border border-red-300 text-red-800'
+            }`}
+          >
+            {quickFeedback.msg}
+          </div>
+        )}
       </div>
 
       {/* Stats Row */}
