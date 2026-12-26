@@ -1,14 +1,22 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useSearchParams, Link } from 'react-router-dom';
 import {
   Download, Search, AlertCircle, CheckCircle, Phone, MapPin, Clock,
   ArrowRight, Camera, X, Award, Share2, Users, FileCheck2, BarChart3,
-  Calendar, Trophy, Lock
+  Calendar, Trophy, Lock, ShieldCheck, Ban
 } from 'lucide-react';
 import Seo from '../components/Seo';
-import { registerForSTSE, getRegistrationsByRollOrPhone, getResultByNameAndRoll, getSTSEConfig } from '../lib/stse';
+import {
+  registerForSTSE,
+  getRegistrationsByRollOrPhone,
+  getResultByNameAndRoll,
+  getRegistrationForVerify,
+  getSTSEConfig,
+} from '../lib/stse';
 import {
   generateAdmitCardPDF,
   generateResultCardPDF,
+  generateMeritCertificatePDF,
   resizeImageToPassportSize,
   STSERegistration,
   STSEConfig,
@@ -189,6 +197,12 @@ export default function ScholarshipPage() {
     }
   };
 
+  // Gate QR Code verification state (/stse?verify=STSE-2028-101)
+  const [searchParams] = useSearchParams();
+  const verifyRoll = searchParams.get('verify');
+  const [verifyLoading, setVerifyLoading] = useState(false);
+  const [verifyRecord, setVerifyRecord] = useState<STSERegistration | null>(null);
+
   useEffect(() => {
     getSTSEConfig().then((cfg) => {
       setConfig(cfg);
@@ -197,6 +211,15 @@ export default function ScholarshipPage() {
       }
     });
   }, []);
+
+  useEffect(() => {
+    if (!verifyRoll) return;
+    setVerifyLoading(true);
+    getRegistrationForVerify(verifyRoll).then((rec) => {
+      setVerifyRecord(rec);
+      setVerifyLoading(false);
+    });
+  }, [verifyRoll]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -324,6 +347,72 @@ export default function ScholarshipPage() {
       status: config.results_released ? ('active' as const) : ('upcoming' as const),
     },
   ];
+
+  // ─── GATE QR VERIFICATION VIEW (/stse?verify=STSE-2028-101) ───
+  if (verifyRoll) {
+    const isRejected = verifyRecord?.status === 'rejected';
+    return (
+      <div className="min-h-screen bg-[#f7f7f5] flex flex-col items-center justify-center p-4 font-sans">
+        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border-2 border-[#0f2a5c] overflow-hidden">
+          <div className={`p-5 text-white text-center ${!verifyRecord ? 'bg-slate-700' : isRejected ? 'bg-red-700' : 'bg-green-700'}`}>
+            {verifyLoading ? (
+              <div className="text-sm font-bold">Checking Admit Card...</div>
+            ) : !verifyRecord ? (
+              <>
+                <AlertCircle className="w-10 h-10 mx-auto mb-1" />
+                <div className="text-lg font-extrabold">INVALID ROLL NUMBER</div>
+                <div className="text-xs opacity-90">{verifyRoll}</div>
+              </>
+            ) : isRejected ? (
+              <>
+                <Ban className="w-10 h-10 mx-auto mb-1" />
+                <div className="text-lg font-extrabold">REJECTED / BLOCKED</div>
+                <div className="text-xs opacity-90">{verifyRecord.rejection_reason || 'Entry Not Allowed'}</div>
+              </>
+            ) : (
+              <>
+                <ShieldCheck className="w-10 h-10 mx-auto mb-1" />
+                <div className="text-lg font-extrabold">VERIFIED ADMIT CARD</div>
+                <div className="text-xs opacity-90">STSE 2028 — Sunrise Classes, Champanagar</div>
+              </>
+            )}
+          </div>
+
+          {verifyRecord && (
+            <div className="p-5 space-y-3 text-sm">
+              <div className="flex items-center gap-4">
+                {verifyRecord.photo_base64 ? (
+                  <img src={verifyRecord.photo_base64} alt={verifyRecord.student_name} className="w-20 h-24 object-cover rounded border-2 border-[#0f2a5c] shrink-0" />
+                ) : (
+                  <div className="w-20 h-24 border-2 border-dashed border-gray-300 rounded flex items-center justify-center text-[10px] text-gray-400 text-center p-1 shrink-0">
+                    Check Original ID
+                  </div>
+                )}
+                <div className="space-y-1 text-xs">
+                  <div className="text-base font-extrabold text-[#0f2a5c]">{verifyRecord.student_name}</div>
+                  <div><strong>Roll:</strong> {verifyRecord.roll_number}</div>
+                  <div><strong>Father:</strong> {verifyRecord.father_name}</div>
+                  <div><strong>Class:</strong> {verifyRecord.class_target || 'Class 10th'}</div>
+                </div>
+              </div>
+              <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-xs space-y-1">
+                <div><strong>Exam Date:</strong> {verifyRecord.exam_date || config.exam_date}</div>
+                <div><strong>Shift:</strong> {verifyRecord.shift_preference}</div>
+                <div><strong>Room / Seat:</strong> {verifyRecord.room_number ? `${verifyRecord.room_number} / ${verifyRecord.seat_number || '-'}` : 'As per gate list'}</div>
+                <div><strong>School:</strong> {verifyRecord.school_name}</div>
+              </div>
+            </div>
+          )}
+
+          <div className="px-5 pb-5">
+            <Link to="/stse" className="block w-full py-2.5 text-center bg-[#0f2a5c] text-white font-bold rounded-lg text-sm hover:bg-[#1a3a7a]">
+              Back to STSE 2028 Portal
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#f7f7f5] text-gray-800 font-sans">
@@ -1200,6 +1289,9 @@ export default function ScholarshipPage() {
                               <div>पिता का नाम: <span className="font-medium text-gray-800">{res.father_name}</span></div>
                               <div>परीक्षा तिथि: <span className="font-semibold text-[#0f2a5c]">{res.exam_date || config.exam_date}</span></div>
                               <div>परीक्षा शिफ्ट: <span className="font-medium text-gray-800">{res.shift_preference}</span></div>
+                              {(res.room_number || res.seat_number) && (
+                                <div>कमरा / सीट: <span className="font-bold text-teal-700">{res.room_number || '-'} / {res.seat_number || '-'}</span></div>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -1355,6 +1447,14 @@ export default function ScholarshipPage() {
                               </div>
                             </div>
 
+                            {(typeof res.math_marks === 'number' || typeof res.science_marks === 'number' || typeof res.reasoning_marks === 'number') && (
+                              <div className="grid grid-cols-3 gap-2 text-center text-xs bg-slate-50 border border-slate-200 rounded p-2">
+                                <div><span className="text-gray-500">Maths:</span> <strong className="text-[#0f2a5c]">{res.math_marks ?? 0}/20</strong></div>
+                                <div><span className="text-gray-500">Science:</span> <strong className="text-[#0f2a5c]">{res.science_marks ?? 0}/20</strong></div>
+                                <div><span className="text-gray-500">Reasoning:</span> <strong className="text-[#0f2a5c]">{res.reasoning_marks ?? 0}/10</strong></div>
+                              </div>
+                            )}
+
                             <div
                               className={`p-3 rounded text-xs font-semibold text-center ${
                                 isTop10
@@ -1367,18 +1467,27 @@ export default function ScholarshipPage() {
                                   ? `बधाई हो! आप Top 10 में हैं — ${res.scholarship_percentage}% Scholarship स्वीकृत।`
                                   : 'बधाई हो! आप अपनी कक्षा के Top 10 में हैं — Up to 100% Scholarship के लिए पात्र!'
                                 : hasMarks
-                                ? 'परीक्षा में शामिल होने के लिए धन्यवाद! अपना स्कोरकार्ड डाउनलोड करें और काउंसलिंग के लिए मिलें।'
+                                ? 'परीक्षा में शामिल होने के लिए धन्यवाद! अपना स्कोरकार्ड व प्रमाण-पत्र डाउनलोड करें।'
                                 : 'इस रोल नंबर का परिणाम अभी अपलोड नहीं हुआ है।'}
                             </div>
 
                             {hasMarks && (
-                              <button
-                                onClick={() => generateResultCardPDF(res, config)}
-                                className="w-full py-2.5 bg-green-700 hover:bg-green-800 text-white font-bold rounded text-sm transition-colors flex items-center justify-center gap-2"
-                              >
-                                <Download className="w-4 h-4" />
-                                स्कोरकार्ड PDF डाउनलोड करें
-                              </button>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <button
+                                  onClick={() => generateResultCardPDF(res, config)}
+                                  className="w-full py-2.5 bg-green-700 hover:bg-green-800 text-white font-bold rounded text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5"
+                                >
+                                  <Download className="w-4 h-4" />
+                                  स्कोरकार्ड PDF
+                                </button>
+                                <button
+                                  onClick={() => generateMeritCertificatePDF(res, config)}
+                                  className="w-full py-2.5 bg-[#f5a623] hover:bg-amber-400 text-[#0f2a5c] font-bold rounded text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5"
+                                >
+                                  <Award className="w-4 h-4" />
+                                  सर्टिफिकेट PDF
+                                </button>
+                              </div>
                             )}
                           </div>
                         </div>

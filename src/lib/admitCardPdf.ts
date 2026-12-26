@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import QRCode from 'qrcode';
 
 export interface STSERegistration {
   id?: string;
@@ -13,10 +14,17 @@ export interface STSERegistration {
   class_target?: string;
   shift_preference?: string;
   exam_date?: string;
+  room_number?: string;
+  seat_number?: string;
+  attendance_status?: 'pending' | 'present' | 'absent';
+  math_marks?: number;
+  science_marks?: number;
+  reasoning_marks?: number;
   marks_obtained?: number;
   rank?: number;
   scholarship_percentage?: number;
   prize_won?: string;
+  followup_status?: 'pending' | 'called' | 'interested' | 'admitted';
   status?: string;
   rejection_reason?: string;
   created_at?: string;
@@ -77,7 +85,6 @@ export function resizeImageToPassportSize(file: File): Promise<string> {
   });
 }
 
-// Convert image file to base64 string
 export function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -87,7 +94,20 @@ export function fileToBase64(file: File): Promise<string> {
   });
 }
 
-// Clean and convert text to pure ASCII for jsPDF (standard jsPDF fonts don't support Devanagari glyphs)
+// Generate QR code PNG data URL cleanly inside the browser
+async function generateQRDataUrl(value: string): Promise<string | null> {
+  try {
+    return await QRCode.toDataURL(value, {
+      margin: 1,
+      width: 240,
+      color: { dark: '#0f2a5c', light: '#ffffff' },
+    });
+  } catch {
+    return null;
+  }
+}
+
+// Clean and convert text to pure ASCII for jsPDF
 export function cleanForPdf(str?: string): string {
   if (!str) return '';
 
@@ -117,7 +137,6 @@ export function cleanForPdf(str?: string): string {
     [/शीघ्र घोषित/g, 'To Be Announced'],
   ];
 
-  // For school/village labels with English in parentheses (skip date strings with day names)
   const isDateLike = /\d{1,2}\s*(जनवरी|फरवरी|फ़रवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|सितम्बर|अक्टूबर|अक्तूबर|नवंबर|नवम्बर|दिसंबर|दिसम्बर|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/i.test(str);
   if (!isDateLike) {
     const bracketMatch = str.match(/\(([^)]*[a-zA-Z][^)]*)\)/);
@@ -141,28 +160,32 @@ export function cleanForPdf(str?: string): string {
     [/डी\.?ए\.?वी/i, 'DAV Public School'],
     [/अन्य स्कूल/i, 'Other School'],
     [/चंपानगर/i, 'Champanagar'],
-    [/श्रीनगर/i, 'Srinagar'],
-    [/खुटी धुनैली/i, 'Khuthi Dhunaili'],
-    [/झौआरी|कदवा/i, 'Jhouari / Kadwa'],
-    [/बनमनखी/i, 'Banmankhi Road Area'],
-    [/महाराजपुर|रामपुर/i, 'Maharajpur / Rampur'],
+    [/रामनगर/i, 'Ramnagar'],
+    [/मसूरिया/i, 'Masuraiya'],
+    [/प्राणपट्टी/i, 'Pranpatti'],
+    [/जगनी/i, 'Jagni'],
+    [/जयमंगला/i, 'Jaymangla'],
+    [/कोहबरा/i, 'Kohbara'],
+    [/कथा जगन्नाथपुर/i, 'Katha Jagannathpur'],
+    [/पोखरिया/i, 'Pokhariya'],
+    [/अशरफ नगर/i, 'Ashraf Nagar'],
+    [/प्रसादपुर/i, 'Prasadpur'],
+    [/मोगलाहा/i, 'Moghlaha'],
+    [/चड़िया रहिका/i, 'Chariya Rahika'],
+    [/अयोध्या नगर/i, 'Ayodhya Nagar'],
   ];
 
   if (/[\u0900-\u097F]/.test(s)) {
     for (const [regex, replacement] of knownMaps) {
-      if (regex.test(s)) {
-        return replacement;
-      }
+      if (regex.test(s)) return replacement;
     }
   }
 
   let cleaned = s.replace(/[\u0900-\u097F]/g, '').replace(/[—–]/g, '-').trim();
   cleaned = cleaned.replace(/\(\s*\)/g, '').replace(/\s{2,}/g, ' ').replace(/^[-/,:\s]+|[-/,:\s]+$/g, '').trim();
-
   return cleaned || 'As announced';
 }
 
-// Safely load public image as data URL for PDF embedding
 async function loadLogoDataUrl(): Promise<string | null> {
   try {
     const res = await fetch('/sunrise-logo.png');
@@ -189,9 +212,8 @@ function drawInstitutionalHeader(
   const NAVY: [number, number, number] = [15, 42, 92];
   const GOLD: [number, number, number] = [200, 140, 20];
   const WHITE: [number, number, number] = [255, 255, 255];
-
-  // Outer double border
   const pageH = doc.internal.pageSize.getHeight();
+
   doc.setDrawColor(...NAVY);
   doc.setLineWidth(1.5);
   doc.rect(6, 6, pageW - 12, pageH - 12);
@@ -199,7 +221,6 @@ function drawInstitutionalHeader(
   doc.setLineWidth(0.5);
   doc.rect(8.5, 8.5, pageW - 17, pageH - 17);
 
-  // Header band
   doc.setFillColor(...NAVY);
   doc.rect(9, 9, pageW - 18, 40, 'F');
   doc.setFillColor(...GOLD);
@@ -211,7 +232,7 @@ function drawInstitutionalHeader(
       doc.roundedRect(14, 15, 24, 24, 2, 2, 'F');
       doc.addImage(logoDataUrl, 'PNG', 15, 16, 22, 22);
     } catch {
-      // Ignore logo error
+      // ignore logo error
     }
   }
 
@@ -232,7 +253,6 @@ function drawInstitutionalHeader(
   doc.setTextColor(...GOLD);
   doc.text('SUNRISE TALENT SEARCH EXAMINATION - STSE 2028', textX, 37, { align: 'center' });
 
-  // Sub-banner
   doc.setFillColor(...bannerColor);
   doc.rect(9, 51.5, pageW - 18, 7, 'F');
   doc.setTextColor(...WHITE);
@@ -248,7 +268,6 @@ function drawSignatures(doc: jsPDF, pageW: number, pageH: number, leftLabel: str
   const LIGHT: [number, number, number] = [245, 247, 250];
   const sigBaseY = pageH - 28;
 
-  // Left signature box
   doc.setDrawColor(140, 145, 160);
   doc.setFillColor(...LIGHT);
   doc.setLineWidth(0.4);
@@ -258,7 +277,6 @@ function drawSignatures(doc: jsPDF, pageW: number, pageH: number, leftLabel: str
   doc.setTextColor(...MID);
   doc.text(leftLabel, 40, sigBaseY + 4, { align: 'center' });
 
-  // Center seal
   doc.setDrawColor(...GOLD);
   doc.setLineWidth(0.6);
   doc.rect(pageW / 2 - 22, sigBaseY - 14, 44, 18);
@@ -270,7 +288,6 @@ function drawSignatures(doc: jsPDF, pageW: number, pageH: number, leftLabel: str
   doc.setFontSize(6.5);
   doc.text('Official Seal / Stamp', pageW / 2, sigBaseY - 2, { align: 'center' });
 
-  // Right signature box
   doc.setDrawColor(140, 145, 160);
   doc.setFillColor(...LIGHT);
   doc.setLineWidth(0.4);
@@ -349,7 +366,7 @@ function drawPhotoAndRoll(doc: jsPDF, pageW: number, reg: STSERegistration, info
 }
 
 // ═══════════════════════════════════════════════════════
-// 1. OFFICIAL ADMIT CARD PDF (Released on 1 Jan 2027)
+// 1. OFFICIAL ADMIT CARD PDF (with QR Verification + Room/Seat)
 // ═══════════════════════════════════════════════════════
 export async function generateAdmitCardPDF(
   reg: STSERegistration,
@@ -367,7 +384,13 @@ export async function generateAdmitCardPDF(
   const WHITE: [number, number, number] = [255, 255, 255];
   const RED_DARK: [number, number, number] = [160, 20, 20];
 
-  const logoDataUrl = await loadLogoDataUrl();
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://sunriseclasses.in';
+  const verifyUrl = `${origin}/stse?verify=${encodeURIComponent(reg.roll_number)}`;
+  const [logoDataUrl, qrDataUrl] = await Promise.all([
+    loadLogoDataUrl(),
+    generateQRDataUrl(verifyUrl),
+  ]);
+
   drawInstitutionalHeader(doc, pageW, logoDataUrl, 'OFFICIAL ADMIT CARD', RED_DARK);
 
   const infoStartY = 64;
@@ -381,7 +404,7 @@ export async function generateAdmitCardPDF(
     ['Target Class', cleanForPdf(reg.class_target) || 'Class 10th (Batch 2028)'],
     ['School Name', cleanForPdf(reg.school_name) || 'N/A'],
     ['Village / Area', cleanForPdf(reg.village_area) || 'Champanagar'],
-    ['Category', 'General (Open Merit)'],
+    ['Room / Seat No.', reg.room_number || reg.seat_number ? `${reg.room_number || '-'} / ${reg.seat_number || '-'}` : 'Allocated at Gate'],
   ];
 
   autoTable(doc, {
@@ -390,7 +413,7 @@ export async function generateAdmitCardPDF(
     theme: 'grid',
     body: studentData,
     styles: {
-      fontSize: 9,
+      fontSize: 8.8,
       cellPadding: { top: 2.5, bottom: 2.5, left: 3, right: 3 },
       lineColor: [210, 215, 225],
       lineWidth: 0.3,
@@ -410,7 +433,6 @@ export async function generateAdmitCardPDF(
   doc.setFontSize(9);
   doc.text('EXAMINATION DETAILS & SCHEDULE', pageW / 2, examY + 4.8, { align: 'center' });
 
-  // Student-specific exam_date takes priority (for 2-day exams)
   const cleanExamDate = cleanForPdf(reg.exam_date || config?.exam_date || '3 January 2027 (Sunday)');
   const cleanResultDate = cleanForPdf(config?.result_date || '6 January 2027');
   const shift = cleanForPdf(reg.shift_preference) || 'Shift 1: 09:30 AM - 10:30 AM';
@@ -428,15 +450,15 @@ export async function generateAdmitCardPDF(
     theme: 'grid',
     body: examDetails,
     styles: {
-      fontSize: 8.5,
-      cellPadding: { top: 2.5, bottom: 2.5, left: 3, right: 3 },
+      fontSize: 8.4,
+      cellPadding: { top: 2.3, bottom: 2.3, left: 3, right: 3 },
       lineColor: [210, 215, 225],
       lineWidth: 0.3,
     },
     columnStyles: {
-      0: { fontStyle: 'bold', textColor: NAVY, fillColor: LIGHT, cellWidth: 38 },
-      1: { fontStyle: 'bold', textColor: DARK, fillColor: WHITE, cellWidth: 54 },
-      2: { fontStyle: 'bold', textColor: NAVY, fillColor: LIGHT, cellWidth: 38 },
+      0: { fontStyle: 'bold', textColor: NAVY, fillColor: LIGHT, cellWidth: 36 },
+      1: { fontStyle: 'bold', textColor: DARK, fillColor: WHITE, cellWidth: 56 },
+      2: { fontStyle: 'bold', textColor: NAVY, fillColor: LIGHT, cellWidth: 36 },
       3: { fontStyle: 'bold', textColor: DARK, fillColor: WHITE },
     },
   });
@@ -448,43 +470,58 @@ export async function generateAdmitCardPDF(
     theme: 'grid',
     body: [['Exam Center', venue]],
     styles: {
-      fontSize: 8.5,
-      cellPadding: { top: 2.5, bottom: 2.5, left: 3, right: 3 },
+      fontSize: 8.4,
+      cellPadding: { top: 2.3, bottom: 2.3, left: 3, right: 3 },
       lineColor: [210, 215, 225],
       lineWidth: 0.3,
     },
     columnStyles: {
-      0: { fontStyle: 'bold', textColor: NAVY, fillColor: LIGHT, cellWidth: 38 },
+      0: { fontStyle: 'bold', textColor: NAVY, fillColor: LIGHT, cellWidth: 36 },
       1: { fontStyle: 'bold', textColor: DARK, fillColor: WHITE },
     },
   });
 
-  // Scholarship & Benefits Box
+  // Scholarship & QR verification strip side by side
   const prizeSectionY = (doc as any).lastAutoTable.finalY + 5;
+  const qrBoxW = 30;
+  const prizeBoxW = pageW - 24 - qrBoxW - 4;
+
   doc.setFillColor(...GOLD_BG);
   doc.setDrawColor(...GOLD);
   doc.setLineWidth(0.5);
-  doc.rect(12, prizeSectionY, pageW - 24, 25, 'FD');
-
+  doc.rect(12, prizeSectionY, prizeBoxW, 25, 'FD');
   doc.setFillColor(...GOLD);
-  doc.rect(12, prizeSectionY, pageW - 24, 6, 'F');
+  doc.rect(12, prizeSectionY, prizeBoxW, 6, 'F');
   doc.setTextColor(...NAVY);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.text('SCHOLARSHIP & MERIT BENEFITS', pageW / 2, prizeSectionY + 4.2, { align: 'center' });
+  doc.setFontSize(8.2);
+  doc.text('SCHOLARSHIP & MERIT BENEFITS', 12 + prizeBoxW / 2, prizeSectionY + 4.2, { align: 'center' });
 
   const prizeLines = [
-    '- Top 10 Merit Rankers (Class-wise) : Eligible for Up to 100% Scholarship on Tuition Fees.',
-    '- All Appearing Students : Online Scorecard, Rank Report & Participation Certificate.',
-    `- Online Result Declaration : Check on sunriseclasses portal from ${cleanResultDate}.`,
+    '- Top 10 Rankers (Class-wise): Eligible for Up to 100% Scholarship.',
+    '- All Appearing Students: Online Scorecard & Merit Certificate.',
+    `- Check Result Online: ${cleanResultDate} (Name + Roll Number).`,
   ];
-
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.8);
+  doc.setFontSize(7.6);
   doc.setTextColor(...DARK);
   prizeLines.forEach((line, i) => {
     doc.text(line, 15, prizeSectionY + 10.5 + i * 5);
   });
+
+  // QR Verification Box
+  const qrX = 12 + prizeBoxW + 4;
+  doc.setFillColor(...WHITE);
+  doc.setDrawColor(...NAVY);
+  doc.setLineWidth(0.5);
+  doc.rect(qrX, prizeSectionY, qrBoxW, 25, 'FD');
+  if (qrDataUrl) {
+    doc.addImage(qrDataUrl, 'PNG', qrX + 5.5, prizeSectionY + 1.5, 19, 19);
+  }
+  doc.setTextColor(...NAVY);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(5.8);
+  doc.text('SCAN TO VERIFY', qrX + qrBoxW / 2, prizeSectionY + 23, { align: 'center' });
 
   // Instructions
   const instrY = prizeSectionY + 30;
@@ -503,7 +540,6 @@ export async function generateAdmitCardPDF(
     '5. Impersonation or unfair means will lead to immediate disqualification.',
     "6. Follow the invigilator's instructions inside the examination hall.",
   ];
-
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.6);
   doc.setTextColor(...DARK);
@@ -511,13 +547,12 @@ export async function generateAdmitCardPDF(
     doc.text(inst, 15, instrY + 10 + i * 4.5);
   });
 
-  // ─── INVIGILATOR ANTI-IMPERSONATION VERIFICATION BOX ───
+  // Invigilator anti-impersonation verification box
   const verY = instrY + 40;
   doc.setFillColor(...LIGHT);
   doc.setDrawColor(...NAVY);
   doc.setLineWidth(0.5);
   doc.roundedRect(12, verY, pageW - 24, 16, 1.5, 1.5, 'FD');
-
   doc.setTextColor(...NAVY);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.5);
@@ -526,13 +561,10 @@ export async function generateAdmitCardPDF(
   doc.setTextColor(...DARK);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
-  // Checkboxes
   doc.rect(15, verY + 8.5, 3.5, 3.5);
   doc.text('Face / Photo Matched', 20, verY + 11.5);
-
   doc.rect(62, verY + 8.5, 3.5, 3.5);
   doc.text('ID Proof Verified (Aadhaar / School ID)', 67, verY + 11.5);
-
   doc.line(pageW - 60, verY + 12, pageW - 16, verY + 12);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7);
@@ -540,7 +572,6 @@ export async function generateAdmitCardPDF(
 
   drawSignatures(doc, pageW, pageH, "Candidate's Signature", 'Controller of Examinations');
 
-  // Bottom strip
   doc.setFillColor(...NAVY);
   doc.rect(9, pageH - 13, pageW - 18, 4, 'F');
   doc.setTextColor(...WHITE);
@@ -555,7 +586,7 @@ export async function generateAdmitCardPDF(
 }
 
 // ═══════════════════════════════════════════════════════
-// 2. OFFICIAL RESULT / MERIT CARD PDF (Released on 6 Jan 2027)
+// 2. OFFICIAL RESULT / SUBJECT-WISE SCORECARD PDF
 // ═══════════════════════════════════════════════════════
 export async function generateResultCardPDF(
   reg: STSERegistration,
@@ -573,7 +604,12 @@ export async function generateResultCardPDF(
   const LIGHT: [number, number, number] = [245, 247, 250];
   const WHITE: [number, number, number] = [255, 255, 255];
 
-  const logoDataUrl = await loadLogoDataUrl();
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://sunriseclasses.in';
+  const [logoDataUrl, qrDataUrl] = await Promise.all([
+    loadLogoDataUrl(),
+    generateQRDataUrl(`${origin}/stse?verify=${encodeURIComponent(reg.roll_number)}`),
+  ]);
+
   drawInstitutionalHeader(doc, pageW, logoDataUrl, 'OFFICIAL RESULT & MERIT SCORECARD', GREEN);
 
   const infoStartY = 64;
@@ -586,7 +622,7 @@ export async function generateResultCardPDF(
     ['Class / Category', cleanForPdf(reg.class_target) || 'Class 10th'],
     ['School Name', cleanForPdf(reg.school_name) || 'N/A'],
     ['Village / Area', cleanForPdf(reg.village_area) || 'Champanagar'],
-    ['Exam Date', cleanForPdf(config?.exam_date || '3 January 2027 (Sunday)')],
+    ['Exam Date', cleanForPdf(reg.exam_date || config?.exam_date || '3 January 2027 (Sunday)')],
     ['Result Date', cleanForPdf(config?.result_date || '6 January 2027')],
   ];
 
@@ -596,8 +632,8 @@ export async function generateResultCardPDF(
     theme: 'grid',
     body: studentData,
     styles: {
-      fontSize: 9,
-      cellPadding: { top: 2.5, bottom: 2.5, left: 3, right: 3 },
+      fontSize: 8.8,
+      cellPadding: { top: 2.3, bottom: 2.3, left: 3, right: 3 },
       lineColor: [210, 215, 225],
       lineWidth: 0.3,
     },
@@ -607,23 +643,21 @@ export async function generateResultCardPDF(
     },
   });
 
-  const scoreY = Math.max((doc as any).lastAutoTable.finalY + 10, photoY + photoH + 34);
+  const scoreY = Math.max((doc as any).lastAutoTable.finalY + 8, photoY + photoH + 32);
 
   const marks = typeof reg.marks_obtained === 'number' ? reg.marks_obtained : null;
   const percentage = marks !== null ? ((marks / 50) * 100).toFixed(1) : 'N/A';
   const rankText = reg.rank ? `Rank #${reg.rank}` : 'Pending';
   const isTop10 = Boolean(reg.rank && reg.rank <= 10);
 
-  // Result Summary Header
   doc.setFillColor(...NAVY);
-  doc.rect(12, scoreY, pageW - 24, 8, 'F');
+  doc.rect(12, scoreY, pageW - 24, 7, 'F');
   doc.setTextColor(...WHITE);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.text('PERFORMANCE SUMMARY', pageW / 2, scoreY + 5.5, { align: 'center' });
+  doc.setFontSize(9.5);
+  doc.text('PERFORMANCE SUMMARY', pageW / 2, scoreY + 4.8, { align: 'center' });
 
-  // 3 Highlight KPI Boxes
-  const kpiY = scoreY + 13;
+  const kpiY = scoreY + 11;
   const gap = 5;
   const boxW = (pageW - 24 - gap * 2) / 3;
   const kpis = [
@@ -637,69 +671,110 @@ export async function generateResultCardPDF(
     doc.setFillColor(...LIGHT);
     doc.setDrawColor(...k.color);
     doc.setLineWidth(0.7);
-    doc.roundedRect(x, kpiY, boxW, 24, 2, 2, 'FD');
-
+    doc.roundedRect(x, kpiY, boxW, 21, 2, 2, 'FD');
     doc.setTextColor(90, 95, 110);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.text(k.label, x + boxW / 2, kpiY + 8, { align: 'center' });
-
+    doc.setFontSize(7.5);
+    doc.text(k.label, x + boxW / 2, kpiY + 7, { align: 'center' });
     doc.setTextColor(...k.color);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(16);
-    doc.text(k.value, x + boxW / 2, kpiY + 18, { align: 'center' });
+    doc.setFontSize(15);
+    doc.text(k.value, x + boxW / 2, kpiY + 16, { align: 'center' });
   });
 
-  // Scholarship Eligibility Box
-  const statusY = kpiY + 32;
+  // Optional subject-wise breakdown table (Allen/PW Style SPR!)
+  let nextY = kpiY + 26;
+  const hasSubjectBreakdown =
+    typeof reg.math_marks === 'number' ||
+    typeof reg.science_marks === 'number' ||
+    typeof reg.reasoning_marks === 'number';
+
+  if (hasSubjectBreakdown) {
+    const m = reg.math_marks ?? 0;
+    const s = reg.science_marks ?? 0;
+    const rs = reg.reasoning_marks ?? 0;
+    const evalTag = (val: number, max: number) => {
+      const p = (val / max) * 100;
+      if (p >= 75) return 'Strong';
+      if (p >= 50) return 'Good';
+      return 'Needs Practice';
+    };
+    autoTable(doc, {
+      startY: nextY,
+      margin: { left: 12, right: 12 },
+      head: [['Subject', 'Max Marks', 'Marks Scored', 'Percentage', 'Remark']],
+      body: [
+        ['Mathematics', '20', String(m), `${((m / 20) * 100).toFixed(0)}%`, evalTag(m, 20)],
+        ['Science', '20', String(s), `${((s / 20) * 100).toFixed(0)}%`, evalTag(s, 20)],
+        ['Mental Ability', '10', String(rs), `${((rs / 10) * 100).toFixed(0)}%`, evalTag(rs, 10)],
+        ['TOTAL', '50', String(marks ?? m + s + rs), `${percentage}%`, isTop10 ? 'Top 10 Merit' : 'Evaluated'],
+      ],
+      theme: 'grid',
+      headStyles: { fillColor: NAVY, textColor: WHITE, fontStyle: 'bold', fontSize: 8 },
+      styles: { fontSize: 8.2, cellPadding: 2.3, halign: 'center' },
+      columnStyles: { 0: { halign: 'left', fontStyle: 'bold' } },
+    });
+    nextY = (doc as any).lastAutoTable.finalY + 6;
+  }
+
+  // Scholarship status box + QR code
+  const qrBoxW = 28;
+  const statusBoxW = pageW - 24 - qrBoxW - 4;
   doc.setFillColor(...(isTop10 ? GOLD_BG : LIGHT));
   doc.setDrawColor(...(isTop10 ? GOLD : NAVY));
   doc.setLineWidth(0.7);
-  doc.roundedRect(12, statusY, pageW - 24, 30, 2, 2, 'FD');
+  doc.roundedRect(12, nextY, statusBoxW, 25, 2, 2, 'FD');
 
   doc.setTextColor(...(isTop10 ? [146, 64, 14] : NAVY));
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
+  doc.setFontSize(10);
   doc.text(
-    isTop10
-      ? 'CONGRATULATIONS! TOP 10 MERIT QUALIFIER'
-      : 'MERIT & PARTICIPATION STATUS',
-    pageW / 2,
-    statusY + 10,
+    isTop10 ? 'CONGRATULATIONS! TOP 10 MERIT QUALIFIER' : 'MERIT & PARTICIPATION STATUS',
+    12 + statusBoxW / 2,
+    nextY + 8,
     { align: 'center' }
   );
 
   doc.setTextColor(...DARK);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
+  doc.setFontSize(8.2);
   const statusMessage = isTop10
     ? reg.scholarship_percentage
       ? `Awarded ${reg.scholarship_percentage}% Scholarship on Sunrise Classes Tuition Fees. Visit campus to claim.`
-      : 'Eligible for Up to 100% Scholarship! Contact Sunrise Classes Campus for final counselling.'
+      : 'Eligible for Up to 100% Scholarship! Contact Sunrise Classes Campus for counselling.'
     : reg.scholarship_percentage
-      ? `Eligible for ${reg.scholarship_percentage}% Scholarship on Sunrise Classes Tuition Fees.`
-      : 'Thank you for participating in STSE 2028! Visit campus for guidance & counselling.';
+    ? `Eligible for ${reg.scholarship_percentage}% Scholarship on Sunrise Classes Tuition Fees.`
+    : 'Thank you for participating in STSE 2028! Visit campus for guidance & counselling.';
 
-  const msgLines = doc.splitTextToSize(statusMessage, pageW - 38);
-  doc.text(msgLines, pageW / 2, statusY + 19, { align: 'center' });
+  const msgLines = doc.splitTextToSize(statusMessage, statusBoxW - 10);
+  doc.text(msgLines, 12 + statusBoxW / 2, nextY + 15, { align: 'center' });
 
-  // Note for campus verification
-  const noteY = statusY + 38;
+  const qrX = 12 + statusBoxW + 4;
+  doc.setFillColor(...WHITE);
+  doc.setDrawColor(...NAVY);
+  doc.setLineWidth(0.5);
+  doc.rect(qrX, nextY, qrBoxW, 25, 'FD');
+  if (qrDataUrl) {
+    doc.addImage(qrDataUrl, 'PNG', qrX + 4.5, nextY + 1.5, 19, 19);
+  }
+  doc.setTextColor(...NAVY);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(5.5);
+  doc.text('VERIFY RESULT', qrX + qrBoxW / 2, nextY + 23, { align: 'center' });
+
+  const noteY = nextY + 32;
   doc.setTextColor(70, 75, 90);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.2);
-  const noteLines = [
-    'Next Step: Bring this Scorecard & Admit Card to Sunrise Classes & Academy, Main Market, Champanagar',
-    'for scholarship verification, admission counselling, and detailed subject-wise feedback.',
-    'Helpline: +91 99731 52070 (7:00 AM - 7:00 PM)',
-  ];
-  noteLines.forEach((line, i) => {
-    doc.text(line, pageW / 2, noteY + i * 5.2, { align: 'center' });
+  doc.setFontSize(8);
+  [
+    'Bring this Scorecard & Admit Card to Sunrise Classes & Academy, Main Market, Champanagar',
+    'for scholarship verification and admission counselling. Helpline: +91 99731 52070',
+  ].forEach((line, i) => {
+    doc.text(line, pageW / 2, noteY + i * 5, { align: 'center' });
   });
 
   drawSignatures(doc, pageW, pageH, 'Prepared By (Exam Cell)', 'Controller of Examinations');
 
-  // Bottom strip
   doc.setFillColor(...NAVY);
   doc.rect(9, pageH - 13, pageW - 18, 4, 'F');
   doc.setTextColor(...WHITE);
@@ -711,4 +786,270 @@ export async function generateResultCardPDF(
   );
 
   doc.save(`STSE-2028-Result-${reg.roll_number || '101'}.pdf`);
+}
+
+// ═══════════════════════════════════════════════════════
+// 3. LANDSCAPE MERIT / PARTICIPATION CERTIFICATE PDF (WhatsApp Shareable!)
+// ═══════════════════════════════════════════════════════
+export async function generateMeritCertificatePDF(
+  reg: STSERegistration,
+  config?: STSEConfig
+): Promise<void> {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+
+  const NAVY: [number, number, number] = [15, 42, 92];
+  const GOLD: [number, number, number] = [196, 138, 22];
+  const DARK: [number, number, number] = [35, 35, 35];
+  const CREAM: [number, number, number] = [255, 253, 246];
+
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://sunriseclasses.in';
+  const [logoDataUrl, qrDataUrl] = await Promise.all([
+    loadLogoDataUrl(),
+    generateQRDataUrl(`${origin}/stse?verify=${encodeURIComponent(reg.roll_number)}`),
+  ]);
+
+  // Cream certificate background + ornate double borders
+  doc.setFillColor(...CREAM);
+  doc.rect(0, 0, pageW, pageH, 'F');
+
+  doc.setDrawColor(...NAVY);
+  doc.setLineWidth(3);
+  doc.rect(8, 8, pageW - 16, pageH - 16);
+
+  doc.setDrawColor(...GOLD);
+  doc.setLineWidth(1.2);
+  doc.rect(12, 12, pageW - 24, pageH - 24);
+
+  doc.setDrawColor(...NAVY);
+  doc.setLineWidth(0.4);
+  doc.rect(14.5, 14.5, pageW - 29, pageH - 29);
+
+  // Corner gold accents
+  doc.setFillColor(...GOLD);
+  [[8, 8], [pageW - 18, 8], [8, pageH - 18], [pageW - 18, pageH - 18]].forEach(([x, y]) => {
+    doc.rect(x, y, 10, 10, 'F');
+  });
+
+  if (logoDataUrl) {
+    try {
+      doc.addImage(logoDataUrl, 'PNG', pageW / 2 - 12, 20, 24, 24);
+    } catch {
+      // ignore
+    }
+  }
+
+  doc.setTextColor(...NAVY);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(22);
+  doc.text('SUNRISE CLASSES & ACADEMY', pageW / 2, 54, { align: 'center' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(90, 95, 110);
+  doc.text('Main Market, Champanagar, Purnia (Bihar) - 854201  |  +91 99731 52070', pageW / 2, 60.5, { align: 'center' });
+
+  const isTop10 = Boolean(reg.rank && reg.rank <= 10);
+
+  doc.setFillColor(...NAVY);
+  doc.roundedRect(pageW / 2 - 68, 67, 136, 12, 2, 2, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.text(
+    isTop10 ? 'CERTIFICATE OF MERIT' : 'CERTIFICATE OF PARTICIPATION',
+    pageW / 2,
+    75,
+    { align: 'center' }
+  );
+
+  doc.setTextColor(80, 80, 80);
+  doc.setFont('helvetica', 'italic');
+  doc.setFontSize(12);
+  doc.text('This is proudly presented to', pageW / 2, 92, { align: 'center' });
+
+  // Student Name highlight
+  doc.setTextColor(...NAVY);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(28);
+  doc.text(cleanForPdf(reg.student_name).toUpperCase(), pageW / 2, 108, { align: 'center' });
+
+  doc.setDrawColor(...GOLD);
+  doc.setLineWidth(0.8);
+  doc.line(pageW / 2 - 75, 112, pageW / 2 + 75, 112);
+
+  doc.setTextColor(...DARK);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(12);
+  doc.text(
+    `S/O / D/O: ${cleanForPdf(reg.father_name).toUpperCase()}   |   School: ${cleanForPdf(reg.school_name)}`,
+    pageW / 2,
+    121,
+    { align: 'center' }
+  );
+
+  const clsClean = cleanForPdf(reg.class_target) || 'Class 10th';
+  const bodyText = isTop10
+    ? `for securing Rank #${reg.rank} in ${clsClean} in the Sunrise Talent Search Examination (STSE 2028) held on ${cleanForPdf(reg.exam_date || config?.exam_date || '3 January 2027')}, scoring ${reg.marks_obtained ?? '-'}/50 marks.`
+    : `for successfully participating in the Sunrise Talent Search Examination (STSE 2028) - ${clsClean} held on ${cleanForPdf(reg.exam_date || config?.exam_date || '3 January 2027')}.`;
+
+  const lines = doc.splitTextToSize(bodyText, pageW - 70);
+  doc.setFontSize(12.5);
+  doc.setTextColor(50, 50, 50);
+  doc.text(lines, pageW / 2, 134, { align: 'center' });
+
+  if (isTop10) {
+    doc.setTextColor(146, 64, 14);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text(
+      reg.scholarship_percentage
+        ? `Eligible for ${reg.scholarship_percentage}% Merit Scholarship on Tuition Fees`
+        : 'Top 10 Merit Qualifier - Eligible for Up to 100% Scholarship',
+      pageW / 2,
+      150,
+      { align: 'center' }
+    );
+  }
+
+  // Bottom verification QR + Signatures
+  if (qrDataUrl) {
+    doc.addImage(qrDataUrl, 'PNG', 26, pageH - 52, 24, 24);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(6.5);
+    doc.setTextColor(...NAVY);
+    doc.text(reg.roll_number, 38, pageH - 25, { align: 'center' });
+  }
+
+  doc.setDrawColor(...NAVY);
+  doc.setLineWidth(0.5);
+  doc.line(78, pageH - 36, 138, pageH - 36);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(...NAVY);
+  doc.text('Date of Issue', 108, pageH - 30, { align: 'center' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.text(cleanForPdf(config?.result_date || '6 January 2027'), 108, pageH - 40, { align: 'center' });
+
+  doc.line(pageW - 95, pageH - 36, pageW - 30, pageH - 36);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.text('Director / Controller of Exam', pageW - 62.5, pageH - 30, { align: 'center' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.text('Sunrise Classes & Academy', pageW - 62.5, pageH - 25, { align: 'center' });
+
+  doc.save(`STSE-2028-Certificate-${reg.roll_number || '101'}.pdf`);
+}
+
+// ═══════════════════════════════════════════════════════
+// 4. PRINTABLE A4 MARKETING POSTER PDF (With Scannable QR to /stse)
+// ═══════════════════════════════════════════════════════
+export async function generateSTSEPosterPDF(config?: STSEConfig): Promise<void> {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+
+  const NAVY: [number, number, number] = [15, 42, 92];
+  const GOLD: [number, number, number] = [245, 166, 35];
+  const WHITE: [number, number, number] = [255, 255, 255];
+
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://sunriseclasses.in';
+  const regUrl = `${origin}/stse`;
+  const [logoDataUrl, qrDataUrl] = await Promise.all([
+    loadLogoDataUrl(),
+    generateQRDataUrl(regUrl),
+  ]);
+
+  // Bold Navy top half
+  doc.setFillColor(...NAVY);
+  doc.rect(0, 0, pageW, 130, 'F');
+  doc.setFillColor(...GOLD);
+  doc.rect(0, 128, pageW, 6, 'F');
+
+  if (logoDataUrl) {
+    try {
+      doc.setFillColor(...WHITE);
+      doc.roundedRect(pageW / 2 - 16, 12, 32, 32, 4, 4, 'F');
+      doc.addImage(logoDataUrl, 'PNG', pageW / 2 - 14, 14, 28, 28);
+    } catch {
+      // ignore
+    }
+  }
+
+  doc.setTextColor(...GOLD);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.text('SUNRISE CLASSES & ACADEMY, CHAMPANAGAR', pageW / 2, 56, { align: 'center' });
+
+  doc.setTextColor(...WHITE);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(34);
+  doc.text('STSE 2028', pageW / 2, 74, { align: 'center' });
+
+  doc.setFontSize(16);
+  doc.text('SUNRISE TALENT SEARCH EXAMINATION', pageW / 2, 86, { align: 'center' });
+
+  doc.setFillColor(...GOLD);
+  doc.roundedRect(pageW / 2 - 66, 94, 132, 14, 3, 3, 'F');
+  doc.setTextColor(...NAVY);
+  doc.setFontSize(14);
+  doc.text('FOR CLASS 8th, 9th & 10th  |  100% FREE', pageW / 2, 103.5, { align: 'center' });
+
+  doc.setTextColor(220, 232, 255);
+  doc.setFontSize(12);
+  doc.setFont('helvetica', 'bold');
+  doc.text('TOP 10 (CLASS-WISE): UP TO 100% SCHOLARSHIP', pageW / 2, 120, { align: 'center' });
+
+  // Dates strip
+  const dY = 148;
+  doc.setFillColor(245, 247, 252);
+  doc.setDrawColor(...NAVY);
+  doc.setLineWidth(0.7);
+  doc.roundedRect(14, dY, pageW - 28, 30, 3, 3, 'FD');
+
+  const cols = [
+    { label: 'ADMIT CARD', val: cleanForPdf(config?.admit_card_date || '1 January 2027') },
+    { label: 'OFFLINE EXAM', val: cleanForPdf(config?.exam_date || '3 January 2027 (Sunday)') },
+    { label: 'ONLINE RESULT', val: cleanForPdf(config?.result_date || '6 January 2027') },
+  ];
+  cols.forEach((c, i) => {
+    const cx = 14 + ((pageW - 28) / 3) * (i + 0.5);
+    doc.setTextColor(100, 105, 120);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.text(c.label, cx, dY + 10, { align: 'center' });
+    doc.setTextColor(...NAVY);
+    doc.setFontSize(12.5);
+    doc.text(c.val, cx, dY + 21, { align: 'center' });
+  });
+
+  // Big QR Code Center
+  if (qrDataUrl) {
+    doc.setDrawColor(...NAVY);
+    doc.setLineWidth(1.5);
+    doc.roundedRect(pageW / 2 - 36, 188, 72, 72, 3, 3, 'D');
+    doc.addImage(qrDataUrl, 'PNG', pageW / 2 - 33, 191, 66, 66);
+  }
+
+  doc.setTextColor(...NAVY);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.text('SCAN QR TO REGISTER FREE', pageW / 2, 269, { align: 'center' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(70, 75, 90);
+  doc.text(`${regUrl}   |   Helpline: +91 99731 52070`, pageW / 2, 277, { align: 'center' });
+
+  doc.setFillColor(...NAVY);
+  doc.rect(0, pageH - 12, pageW, 12, 'F');
+  doc.setTextColor(...WHITE);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.text('Venue: Main Market, Champanagar, Purnia (Bihar) - 854201', pageW / 2, pageH - 4.5, { align: 'center' });
+
+  doc.save('STSE-2028-Poster-QR.pdf');
 }

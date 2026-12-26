@@ -377,27 +377,158 @@ export async function updateSTSERegistrationDetails(
   patch: Partial<STSERegistration>
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    let { error } = await supabase
-      .from('stse_registrations')
-      .update(patch)
-      .eq('id', id);
+    const safePatch: Record<string, any> = { ...patch };
+    const optionalCols = [
+      'rejection_reason',
+      'room_number',
+      'seat_number',
+      'attendance_status',
+      'math_marks',
+      'science_marks',
+      'reasoning_marks',
+      'followup_status',
+    ];
 
-    // Gracefully ignore missing optional rejection_reason column if SQL migration hasn't been run yet
-    if (error && (error.message?.includes('rejection_reason') || error.details?.includes('rejection_reason'))) {
-      const { rejection_reason, ...safePatch } = patch as any;
-      const retry = await supabase
+    for (let attempt = 0; attempt <= optionalCols.length; attempt++) {
+      const { error } = await supabase
         .from('stse_registrations')
         .update(safePatch)
         .eq('id', id);
-      error = retry.error;
+
+      if (!error) return { success: true };
+
+      const msg = `${error.message || ''} ${error.details || ''}`;
+      const missingCol = optionalCols.find((col) => col in safePatch && msg.includes(col));
+      if (missingCol) {
+        delete safePatch[missingCol];
+        continue;
+      }
+      throw error;
     }
 
-    if (error) throw error;
     return { success: true };
   } catch (err: any) {
     console.error('Failed to update registration details', err);
     return { success: false, error: err?.message || 'Update failed' };
   }
+}
+
+export async function updateSTSESubjectMarks(
+  id: string,
+  mathMarks: number,
+  scienceMarks: number,
+  reasoningMarks: number
+): Promise<boolean> {
+  const total = Math.round((mathMarks + scienceMarks + reasoningMarks) * 100) / 100;
+  const res = await updateSTSERegistrationDetails(id, {
+    math_marks: mathMarks,
+    science_marks: scienceMarks,
+    reasoning_marks: reasoningMarks,
+    marks_obtained: total,
+    status: 'evaluated',
+  });
+  return res.success;
+}
+
+export async function updateSTSEAttendance(
+  id: string,
+  attendanceStatus: 'pending' | 'present' | 'absent'
+): Promise<boolean> {
+  const res = await updateSTSERegistrationDetails(id, { attendance_status: attendanceStatus });
+  return res.success;
+}
+
+export async function updateSTSEFollowup(
+  id: string,
+  followupStatus: 'pending' | 'called' | 'interested' | 'admitted'
+): Promise<boolean> {
+  const res = await updateSTSERegistrationDetails(id, { followup_status: followupStatus });
+  return res.success;
+}
+
+export async function autoAllocateRoomsAndSeats(
+  registrations: STSERegistration[],
+  roomCapacity = 30
+): Promise<{ updated: number; rooms: number; error?: string }> {
+  try {
+    const active = registrations
+      .filter((r) => r.id && r.status !== 'rejected')
+      .sort((a, b) => {
+        const dateCmp = (a.exam_date || '').localeCompare(b.exam_date || '');
+        if (dateCmp !== 0) return dateCmp;
+        const shiftCmp = (a.shift_preference || '').localeCompare(b.shift_preference || '');
+        if (shiftCmp !== 0) return shiftCmp;
+        const clsCmp = (a.class_target || '').localeCompare(b.class_target || '');
+        if (clsCmp !== 0) return clsCmp;
+        return (a.roll_number || '').localeCompare(b.roll_number || '');
+      });
+
+    if (active.length === 0) return { updated: 0, rooms: 0 };
+
+    let roomNum = 0;
+    let maxRoom = 0;
+    const groupedBySlot = new Map<string, STSERegistration[]>();
+    for (const r of active) {
+      const slot = `${r.exam_date || 'default'}|${r.shift_preference || 'Shift 1'}`;
+      const list = groupedBySlot.get(slot) || [];
+      list.push(r);
+      groupedBySlot.set(slot, list);
+    }
+
+    let updated = 0;
+    for (const list of groupedBySlot.values()) {
+      let localRoom = 1;
+      let seatIdx = 1;
+      for (const r of list) {
+        const roomLabel = `Room ${localRoom}`;
+        const seatLabel = `R${localRoom}-${String(seatIdx).padStart(2, '0')}`;
+        const res = await updateSTSERegistrationDetails(r.id!, {
+          room_number: roomLabel,
+          seat_number: seatLabel,
+        });
+        if (res.success) updated++;
+        if (localRoom > maxRoom) maxRoom = localRoom;
+        seatIdx++;
+        if (seatIdx > roomCapacity) {
+          seatIdx = 1;
+          localRoom++;
+        }
+      }
+      roomNum = Math.max(roomNum, maxRoom);
+    }
+
+    return { updated, rooms: roomNum };
+  } catch (err: any) {
+    console.error('Room allocation failed', err);
+    return { updated: 0, rooms: 0, error: err?.message || 'Room allocation failed' };
+  }
+}
+
+// Fast lookup for Gate QR verification (/stse?verify=STSE-2028-101)
+export async function getRegistrationForVerify(rollNumber: string): Promise<STSERegistration | null> {
+  const cleanRoll = rollNumber.trim().toUpperCase();
+  if (!cleanRoll) return null;
+  try {
+    const { data, error } = await supabase
+      .from('stse_registrations')
+      .select('roll_number,student_name,father_name,class_target,school_name,village_area,exam_date,shift_preference,room_number,seat_number,status,rejection_reason,photo_base64')
+      .ilike('roll_number', cleanRoll)
+      .limit(1);
+    if (!error && data && data.length > 0) return data[0] as STSERegistration;
+  } catch {
+    // Fallback without new columns
+    try {
+      const { data, error } = await supabase
+        .from('stse_registrations')
+        .select('roll_number,student_name,father_name,class_target,school_name,village_area,exam_date,shift_preference,status')
+        .ilike('roll_number', cleanRoll)
+        .limit(1);
+      if (!error && data && data.length > 0) return data[0] as STSERegistration;
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 export async function bulkAssignSTSESchedule(
