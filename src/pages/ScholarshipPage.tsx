@@ -238,6 +238,11 @@ export default function ScholarshipPage() {
       setErrorMessage('कृपया अपने गांव या मोहल्ले का नाम लिखें।');
       return;
     }
+    if (!photoBase64) {
+      setErrorMessage('कृपया अपनी साफ़ पासपोर्ट साइज फोटो अपलोड करें (एडमिट कार्ड एवं परीक्षा वेरिफिकेशन के लिए अनिवार्य)।');
+      document.getElementById('passport-photo-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
 
     setLoading(true);
     const finalSchool =
@@ -1130,14 +1135,14 @@ export default function ScholarshipPage() {
                         </div>
                       </div>
 
-                      {/* Passport Photo Upload (Optional) */}
-                      <div className="border border-gray-300 rounded-lg p-4 bg-gray-50/80">
-                        <label className="block text-xs font-bold text-gray-700 mb-1">
+                      {/* Passport Photo Upload (Mandatory) */}
+                      <div id="passport-photo-box" className="border-2 border-[#0f2a5c]/30 rounded-lg p-4 bg-blue-50/40">
+                        <label className="block text-xs font-bold text-gray-800 mb-1">
                           पासपोर्ट साइज फोटो (Passport Photo)
-                          <span className="text-green-700 font-semibold ml-1">— वैकल्पिक (Optional)</span>
+                          <span className="text-red-600 font-extrabold ml-1">* अनिवार्य (Required)</span>
                         </label>
-                        <p className="text-[11px] text-gray-500 mb-2">
-                          अभी फोटो नहीं है तो भी फॉर्म भर सकते हैं — परीक्षा के दिन पासपोर्ट फोटो लाकर एडमिट कार्ड पर चिपका सकते हैं।
+                        <p className="text-[11px] text-gray-600 mb-2">
+                          एडमिट कार्ड, QR स्कैन हाज़िरी और परीक्षा वेरिफिकेशन के लिए साफ़ चेहरे वाली फोटो (या फोन से सीधी सेल्फी) अपलोड करें।
                         </p>
 
                         <input
@@ -1182,11 +1187,11 @@ export default function ScholarshipPage() {
                         ) : (
                           <div
                             onClick={() => fileInputRef.current?.click()}
-                            className="mt-2 border-2 border-dashed border-gray-300 rounded cursor-pointer p-4 text-center hover:border-[#0f2a5c] hover:bg-white transition-all"
+                            className="mt-2 border-2 border-dashed border-[#0f2a5c]/50 bg-white rounded-lg cursor-pointer p-4 text-center hover:border-[#0f2a5c] hover:bg-blue-50/40 transition-all"
                           >
-                            <Camera className="w-7 h-7 text-gray-400 mx-auto mb-1.5" />
-                            <div className="text-xs font-bold text-[#0f2a5c]">
-                              {photoLoading ? 'फोटो प्रोसेस हो रही है...' : 'पासपोर्ट साइज फोटो अपलोड करें (गैलरी या कैमरा)'}
+                            <Camera className="w-7 h-7 text-[#0f2a5c] mx-auto mb-1.5" />
+                            <div className="text-xs font-extrabold text-[#0f2a5c]">
+                              {photoLoading ? 'फोटो प्रोसेस हो रही है...' : 'फोटो अपलोड करें या कैमरा से खींचें *'}
                             </div>
                             <p className="text-[11px] text-gray-500 mt-0.5">JPG या PNG चुनें — अपने आप सही साइज में सेट हो जाएगा</p>
                           </div>
