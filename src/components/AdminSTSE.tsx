@@ -35,6 +35,7 @@ import {
   STSERegistration,
   STSEConfig,
 } from '../lib/admitCardPdf';
+import STSEQRScannerModal from './STSEQRScannerModal';
 
 const CLASS_OPTIONS = [
   'Class 8th (Batch 2028)',
@@ -117,6 +118,7 @@ export default function AdminSTSE() {
   const [savingConfig, setSavingConfig] = useState(false);
 
   const [showBulkModal, setShowBulkModal] = useState(false);
+  const [showQRScanner, setShowQRScanner] = useState(false);
   const [bulkDate, setBulkDate] = useState('');
   const [bulkShift, setBulkShift] = useState('');
   const [savingBulk, setSavingBulk] = useState(false);
@@ -811,6 +813,14 @@ export default function AdminSTSE() {
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             Excel/CSV
+          </button>
+
+          <button
+            onClick={() => setShowQRScanner(true)}
+            className="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow"
+          >
+            <QrCode className="w-4 h-4" />
+            QR Scan Attendance
           </button>
 
           <button
@@ -1666,6 +1676,18 @@ export default function AdminSTSE() {
             </form>
           </div>
         </div>
+      )}
+
+      {showQRScanner && (
+        <STSEQRScannerModal
+          registrations={registrations}
+          onClose={() => setShowQRScanner(false)}
+          onMarkedPresent={(id) =>
+            setRegistrations((prev) =>
+              prev.map((x) => (x.id === id ? { ...x, attendance_status: 'present' } : x))
+            )
+          }
+        />
       )}
     </div>
   );
