@@ -13,6 +13,10 @@ export interface STSERegistration {
   class_target?: string;
   shift_preference?: string;
   exam_date?: string;
+  marks_obtained?: number;
+  rank?: number;
+  scholarship_percentage?: number;
+  prize_won?: string;
   status?: string;
   created_at?: string;
   photo_base64?: string; // passport photo
@@ -82,13 +86,48 @@ export function fileToBase64(file: File): Promise<string> {
 export function cleanForPdf(str?: string): string {
   if (!str) return '';
 
-  // 1. If string contains English in brackets e.g. "चंपानगर (Champanagar)" or "(Govt High School Champanagar)"
-  const bracketMatch = str.match(/\(([^)]*[a-zA-Z0-9][^)]*)\)/);
-  if (bracketMatch && bracketMatch[1] && /[a-zA-Z]/.test(bracketMatch[1])) {
-    return bracketMatch[1].trim();
+  // 1. Replace common Hindi words/phrases in-place so dates like "24 जनवरी 2027 (रविवार)" stay intact!
+  let s = str;
+  const wordReplacements: [RegExp, string][] = [
+    [/जनवरी/g, 'January'],
+    [/फरवरी|फ़रवरी/g, 'February'],
+    [/मार्च/g, 'March'],
+    [/अप्रैल/g, 'April'],
+    [/मई/g, 'May'],
+    [/जून/g, 'June'],
+    [/जुलाई/g, 'July'],
+    [/अगस्त/g, 'August'],
+    [/सितंबर|सितम्बर/g, 'September'],
+    [/अक्टूबर|अक्तूबर/g, 'October'],
+    [/नवंबर|नवम्बर/g, 'November'],
+    [/दिसंबर|दिसम्बर/g, 'December'],
+    [/रविवार\s*को/g, 'Sunday'],
+    [/रविवार/g, 'Sunday'],
+    [/सोमवार/g, 'Monday'],
+    [/मंगलवार/g, 'Tuesday'],
+    [/बुधवार/g, 'Wednesday'],
+    [/गुरुवार/g, 'Thursday'],
+    [/शुक्रवार/g, 'Friday'],
+    [/शनिवार/g, 'Saturday'],
+    [/शीघ्र घोषित होगी/g, 'To Be Announced'],
+    [/शीघ्र घोषित/g, 'To Be Announced'],
+  ];
+
+  // If string is a school/village dropdown value with English inside parentheses e.g. "चंपानगर (Champanagar)"
+  // ONLY extract parentheses if the whole string is NOT a date containing a day name in parentheses
+  const isDateLike = /\d{1,2}\s*(जनवरी|फरवरी|फ़रवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|सितम्बर|अक्टूबर|अक्तूबर|नवंबर|नवम्बर|दिसंबर|दिसम्बर|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/i.test(str);
+  if (!isDateLike) {
+    const bracketMatch = str.match(/\(([^)]*[a-zA-Z][^)]*)\)/);
+    if (bracketMatch && bracketMatch[1]) {
+      return bracketMatch[1].replace(/[—–]/g, '-').trim();
+    }
   }
 
-  // 2. Known local mappings if user picked pure Hindi without English brackets
+  for (const [regex, replacement] of wordReplacements) {
+    s = s.replace(regex, replacement);
+  }
+
+  // Known local school/village fallbacks if pure Hindi without English brackets
   const knownMaps: [RegExp, string][] = [
     [/राजकीय उच्च विद्यालय|उच्च विद्यालय|चंपानगर हाई/i, 'Govt High School, Champanagar'],
     [/श्रीनगर हाई|उच्च माध्यमिक विद्यालय.*श्रीनगर/i, 'High School, Srinagar'],
@@ -105,21 +144,38 @@ export function cleanForPdf(str?: string): string {
     [/झौआरी|कदवा/i, 'Jhouari / Kadwa'],
     [/बनमनखी/i, 'Banmankhi Road Area'],
     [/महाराजपुर|रामपुर/i, 'Maharajpur / Rampur'],
-    [/रविवार/i, 'Sunday'],
-    [/शीघ्र घोषित/i, 'To Be Announced'],
   ];
 
-  for (const [regex, replacement] of knownMaps) {
-    if (regex.test(str)) {
-      return replacement;
+  if (/[\u0900-\u097F]/.test(s)) {
+    for (const [regex, replacement] of knownMaps) {
+      if (regex.test(s)) {
+        return replacement;
+      }
     }
   }
 
-  // 3. Strip any remaining Devanagari Unicode characters (0x0900 - 0x097F)
-  let cleaned = str.replace(/[\u0900-\u097F]/g, '').trim();
-  cleaned = cleaned.replace(/\(\s*\)/g, '').replace(/^[-/,:\s]+|[-/,:\s]+$/g, '').trim();
+  // Strip any remaining Devanagari Unicode characters and normalize dashes
+  let cleaned = s.replace(/[\u0900-\u097F]/g, '').replace(/[—–]/g, '-').trim();
+  cleaned = cleaned.replace(/\(\s*\)/g, '').replace(/\s{2,}/g, ' ').replace(/^[-/,:\s]+|[-/,:\s]+$/g, '').trim();
 
-  return cleaned || str;
+  return cleaned || 'As announced';
+}
+
+// Safely load public image as data URL for PDF embedding
+async function loadLogoDataUrl(): Promise<string | null> {
+  try {
+    const res = await fetch('/sunrise-logo.png');
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
 }
 
 export async function generateAdmitCardPDF(
@@ -161,26 +217,40 @@ export async function generateAdmitCardPDF(
   doc.setFillColor(...GOLD);
   doc.rect(9, 49, pageW - 18, 2.5, 'F');
 
+  // Embed Sunrise Logo on left if available
+  const logoDataUrl = await loadLogoDataUrl();
+  if (logoDataUrl) {
+    try {
+      doc.setFillColor(...WHITE);
+      doc.roundedRect(14, 15, 24, 24, 2, 2, 'F');
+      doc.addImage(logoDataUrl, 'PNG', 15, 16, 22, 22);
+    } catch {
+      // Ignore if logo fails to render
+    }
+  }
+
+  const headerTextX = logoDataUrl ? pageW / 2 + 6 : pageW / 2;
+
   // Institute name
   doc.setTextColor(...WHITE);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
-  doc.text('SUNRISE CLASSES & ACADEMY', pageW / 2, 21, { align: 'center' });
+  doc.text('SUNRISE CLASSES & ACADEMY', headerTextX, 21, { align: 'center' });
 
   // Address
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(200, 215, 240);
   doc.text(
-    'Main Market, Champanagar, Purnia (Bihar) — 854330  |  Helpline: +91 99731 52070',
-    pageW / 2, 28, { align: 'center' }
+    'Main Market, Champanagar, Purnia (Bihar) - 854330  |  Helpline: +91 99731 52070',
+    headerTextX, 28, { align: 'center' }
   );
 
   // Exam title
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(...GOLD);
-  doc.text('SUNRISE TALENT SEARCH EXAMINATION — STSE 2028', pageW / 2, 37, { align: 'center' });
+  doc.text('SUNRISE TALENT SEARCH EXAMINATION - STSE 2028', headerTextX, 37, { align: 'center' });
 
   // Red important bar
   doc.setFillColor(...RED_DARK);
@@ -367,16 +437,16 @@ export async function generateAdmitCardPDF(
   doc.text('SCHOLARSHIP & PRIZE DETAILS', pageW / 2, prizeSectionY + 4.2, { align: 'center' });
 
   const prizeLines = [
-    '• Rank 1 (Topper)  :  Smartwatch + Gold Champion Trophy + 100% Free Tuition (Full Year, Class 10th)',
-    '• Rank 2 & 3        :  Digital Watch + Silver Trophy + 75% Fees Waiver     |  Rank 4–10 :  Books Kit + 25% Fees Waiver',
-    '• All Participants  :  FREE Sunrise Exam Writing Pad + OMR Pens + Official Certificate of Participation',
+    '- Top 10 Merit Rankers : Eligible for Up to 100% Scholarship on Class 10th Batch Tuition Fees.',
+    '- All Appearing Students : Official Participation Certificate & Subject-wise Performance Report.',
+    '- Felicitation Ceremony  : Special honors for top performers (details announced on Result Day).',
   ];
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.8);
   doc.setTextColor(...DARK);
   prizeLines.forEach((line, i) => {
-    doc.text(line, 15, prizeSectionY + 10 + i * 5);
+    doc.text(line, 15, prizeSectionY + 10.5 + i * 5);
   });
 
   // ─── INSTRUCTIONS ─────────────────────────────────────
@@ -389,11 +459,11 @@ export async function generateAdmitCardPDF(
   doc.text('IMPORTANT INSTRUCTIONS FOR CANDIDATES', pageW / 2, instrY + 4.2, { align: 'center' });
 
   const instructions = [
-    '1. Carry this Admit Card (printed) + School ID Card / Aadhaar Card on exam day.',
-    '2. Mobile phones, calculators, and electronic devices are strictly NOT allowed in the exam hall.',
-    '3. Report at the examination center at least 30 minutes before the start of your shift.',
-    '4. Each student will receive a free Sunrise Writing Pad & OMR Pen at the exam center.',
-    '5. Parents are requested to attend the FREE 15-minute Guidance Seminar held during the exam.',
+    '1. Carry a printed copy of this Admit Card along with School ID Card / Aadhaar Card.',
+    '2. Bring your own blue or black ballpoint pen for filling the OMR sheet.',
+    '3. Mobile phones, calculators, and electronic devices are strictly NOT allowed in the exam hall.',
+    '4. Report at the examination center at least 30 minutes before the start of your shift.',
+    '5. Parents / Guardians are welcome to attend the FREE 15-minute Guidance Session during the exam.',
   ];
 
   doc.setFont('helvetica', 'normal');
@@ -406,16 +476,15 @@ export async function generateAdmitCardPDF(
   // ─── SIGNATURE ROW ────────────────────────────────────
   const sigBaseY = pageH - 28;
 
-  // Candidate signature box
-  doc.setDrawColor(160, 160, 160);
-  doc.setLineWidth(0.4);
-  doc.rect(14, sigBaseY - 10, 50, 10);
+  // Candidate signature box (FD = Fill + Draw border)
+  doc.setDrawColor(140, 145, 160);
   doc.setFillColor(...LIGHT);
-  doc.rect(14, sigBaseY - 10, 50, 10, 'F');
+  doc.setLineWidth(0.4);
+  doc.rect(14, sigBaseY - 11, 52, 11, 'FD');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(...MID);
-  doc.text("Candidate's Signature", 39, sigBaseY + 2, { align: 'center' });
+  doc.text("Candidate's Signature", 40, sigBaseY + 4, { align: 'center' });
 
   // Center official seal box
   doc.setDrawColor(...GOLD);
@@ -429,20 +498,19 @@ export async function generateAdmitCardPDF(
   doc.setFontSize(6.5);
   doc.text('Official Seal / Stamp', pageW / 2, sigBaseY - 2, { align: 'center' });
 
-  // Controller signature box
-  doc.setDrawColor(160, 160, 160);
-  doc.setLineWidth(0.4);
-  doc.rect(pageW - 64, sigBaseY - 10, 50, 10);
+  // Controller signature box (FD = Fill + Draw border)
+  doc.setDrawColor(140, 145, 160);
   doc.setFillColor(...LIGHT);
-  doc.rect(pageW - 64, sigBaseY - 10, 50, 10, 'F');
+  doc.setLineWidth(0.4);
+  doc.rect(pageW - 66, sigBaseY - 11, 52, 11, 'FD');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(...NAVY);
-  doc.text('Controller of Examinations', pageW - 39, sigBaseY + 2, { align: 'center' });
+  doc.text('Controller of Examinations', pageW - 40, sigBaseY + 4, { align: 'center' });
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
   doc.setTextColor(...MID);
-  doc.text('Sunrise Classes & Academy', pageW - 39, sigBaseY + 7, { align: 'center' });
+  doc.text('Sunrise Classes & Academy', pageW - 40, sigBaseY + 8.5, { align: 'center' });
 
   // ─── BOTTOM STRIP ─────────────────────────────────────
   doc.setFillColor(...NAVY);
@@ -451,7 +519,7 @@ export async function generateAdmitCardPDF(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
   doc.text(
-    `Roll No: ${reg.roll_number}  |  Generated on: ${new Date().toLocaleDateString('en-IN')}  |  STSE 2028 — Sunrise Classes & Academy, Champanagar`,
+    `Roll No: ${reg.roll_number}  |  Generated on: ${new Date().toLocaleDateString('en-IN')}  |  STSE 2028 - Sunrise Classes & Academy, Champanagar`,
     pageW / 2, pageH - 10.5, { align: 'center' }
   );
 

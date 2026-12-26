@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 import { STSERegistration, STSEConfig } from './admitCardPdf';
 
 const DEFAULT_STSE_CONFIG: STSEConfig = {
-  exam_date: 'To be announced (रविवार को)',
+  exam_date: 'शीघ्र घोषित होगी (To Be Announced)',
   venue: 'Sunrise Classes & Academy, Main Market, Champanagar, Purnia (Bihar)',
   shifts: [
     'Shift 1: 09:30 AM - 10:30 AM',
@@ -12,6 +12,8 @@ const DEFAULT_STSE_CONFIG: STSEConfig = {
 
 // Local storage fallback key for offline persistence if table is temporarily syncing
 const LOCAL_STORAGE_KEY = 'stse_registrations_cache';
+
+const normalizeName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
 export async function getSTSEConfig(): Promise<STSEConfig> {
   try {
@@ -50,46 +52,66 @@ export async function updateSTSEConfig(config: Partial<STSEConfig>): Promise<boo
   }
 }
 
-// Generate the next Roll Number (e.g. STSE-2028-101, STSE-2028-102...)
-export async function generateNextRollNumber(): Promise<string> {
+// Generate next unique Roll Number using max existing suffix (safe against deletions)
+export async function generateNextRollNumber(offset = 0): Promise<string> {
   try {
-    const { count, error } = await supabase
+    const { data, error } = await supabase
       .from('stse_registrations')
-      .select('*', { count: 'exact', head: true });
+      .select('roll_number')
+      .ilike('roll_number', 'STSE-2028-%')
+      .order('roll_number', { ascending: false })
+      .limit(50);
 
-    if (!error && typeof count === 'number') {
-      const nextNum = 101 + count;
-      return `STSE-2028-${nextNum}`;
+    if (!error && data && data.length > 0) {
+      let maxNum = 100;
+      for (const row of data) {
+        const match = row.roll_number?.match(/(\d+)$/);
+        if (match) {
+          const n = parseInt(match[1], 10);
+          if (!isNaN(n) && n > maxNum) maxNum = n;
+        }
+      }
+      return `STSE-2028-${maxNum + 1 + offset}`;
+    }
+    if (!error) {
+      return `STSE-2028-${101 + offset}`;
     }
   } catch (e) {
-    console.warn('Error counting registrations for roll number', e);
+    console.warn('Error fetching max roll number', e);
   }
-  
-  // Fallback random timestamp number
-  const rnd = Math.floor(100 + Math.random() * 900);
+
+  // Fallback unique numeric suffix from timestamp tail + random digit
+  const rnd = `${String(Date.now()).slice(-4)}${Math.floor(Math.random() * 10)}`;
   return `STSE-2028-${rnd}`;
 }
 
 export async function registerForSTSE(
   formData: Omit<STSERegistration, 'id' | 'roll_number' | 'created_at' | 'status'>
-): Promise<{ success: boolean; isDuplicate?: boolean; registration?: STSERegistration; error?: string }> {
+): Promise<{ success: boolean; isDuplicate?: boolean; savedLocallyOnly?: boolean; registration?: STSERegistration; error?: string }> {
   try {
     const cleanPhone = formData.phone.trim();
-    const cleanName = formData.student_name.trim().toLowerCase();
+    const cleanWhatsapp = (formData.whatsapp || cleanPhone).trim();
+    const cleanName = normalizeName(formData.student_name);
 
-    // 1. Check if same student (phone + same name) already exists in Supabase
+    // 1. Check if same student (phone/whatsapp + same normalized name) already exists in Supabase
+    const orFilters = [`phone.eq.${cleanPhone}`, `whatsapp.eq.${cleanPhone}`];
+    if (cleanWhatsapp && cleanWhatsapp !== cleanPhone) {
+      orFilters.push(`phone.eq.${cleanWhatsapp}`, `whatsapp.eq.${cleanWhatsapp}`);
+    }
+
     const { data: existingFromDb } = await supabase
       .from('stse_registrations')
       .select('*')
-      .or(`phone.eq.${cleanPhone},whatsapp.eq.${cleanPhone}`);
+      .or(orFilters.join(','));
 
     // Also check local storage cache
     const cached: STSERegistration[] = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
     const combinedExisting = [...(existingFromDb || []), ...cached];
 
     const duplicate = combinedExisting.find((r) => {
-      const phoneMatches = r.phone === cleanPhone || r.whatsapp === cleanPhone;
-      const nameMatches = r.student_name?.trim().toLowerCase() === cleanName;
+      const phones = [r.phone, r.whatsapp].filter(Boolean);
+      const phoneMatches = phones.includes(cleanPhone) || phones.includes(cleanWhatsapp);
+      const nameMatches = normalizeName(r.student_name || '') === cleanName;
       return phoneMatches && nameMatches;
     });
 
@@ -105,93 +127,135 @@ export async function registerForSTSE(
       };
     }
 
-    // 2. Generate Roll Number
-    const rollNumber = await generateNextRollNumber();
-    const newRecord: STSERegistration = {
-      ...formData,
-      roll_number: rollNumber,
-      status: 'registered',
-      created_at: new Date().toISOString(),
-    };
+    // 2. Insert into Supabase with retry if roll_number collides (23505)
+    let lastError: any = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const rollNumber = await generateNextRollNumber(attempt);
+      const newRecord: STSERegistration = {
+        ...formData,
+        student_name: formData.student_name.trim().replace(/\s+/g, ' '),
+        father_name: formData.father_name.trim().replace(/\s+/g, ' '),
+        phone: cleanPhone,
+        whatsapp: cleanWhatsapp,
+        roll_number: rollNumber,
+        status: 'registered',
+        created_at: new Date().toISOString(),
+      };
 
-    // 3. Insert into Supabase (handle gracefully if photo_base64 column is not yet in DB schema)
-    let dbRecord: any = { ...newRecord };
-    let { data, error } = await supabase
-      .from('stse_registrations')
-      .insert([dbRecord])
-      .select()
-      .single();
-
-    if (error && (error.message?.includes('photo_base64') || error.details?.includes('photo_base64'))) {
-      const { photo_base64, ...recordWithoutPhoto } = dbRecord;
-      const retry = await supabase
+      const dbRecord: any = { ...newRecord };
+      let { data, error } = await supabase
         .from('stse_registrations')
-        .insert([recordWithoutPhoto])
+        .insert([dbRecord])
         .select()
         .single();
-      if (!retry.error) {
-        error = null;
-        data = { ...retry.data, photo_base64 };
+
+      // Handle gracefully if photo_base64 column is not yet added in DB schema
+      if (error && (error.message?.includes('photo_base64') || error.details?.includes('photo_base64'))) {
+        const { photo_base64, ...recordWithoutPhoto } = dbRecord;
+        const retry = await supabase
+          .from('stse_registrations')
+          .insert([recordWithoutPhoto])
+          .select()
+          .single();
+        if (!retry.error) {
+          error = null;
+          data = { ...retry.data, photo_base64 };
+        } else {
+          error = retry.error;
+        }
       }
+
+      if (!error) {
+        const finalReg: STSERegistration = {
+          ...(data || newRecord),
+          photo_base64: newRecord.photo_base64 || (data as any)?.photo_base64,
+        };
+        if (finalReg.photo_base64 && finalReg.roll_number) {
+          try {
+            localStorage.setItem(`stse_photo_${finalReg.roll_number}`, finalReg.photo_base64);
+          } catch {
+            // Ignore quota errors
+          }
+        }
+        return { success: true, registration: finalReg };
+      }
+
+      lastError = error;
+      // Retry only on unique constraint violation for roll_number
+      const isDuplicateRoll = error.code === '23505' || error.message?.includes('roll_number');
+      if (!isDuplicateRoll) break;
     }
 
-    if (error) {
-      console.warn('Supabase insert failed, caching locally', error);
-      // Cache locally
-      const cached = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
-      cached.push(newRecord);
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(cached));
-      if (newRecord.photo_base64) {
-        localStorage.setItem(`stse_photo_${newRecord.roll_number}`, newRecord.photo_base64);
-      }
-      return { success: true, registration: newRecord };
-    }
-
-    const finalReg: STSERegistration = { ...(data || newRecord), photo_base64: newRecord.photo_base64 || (data as any)?.photo_base64 };
-    if (finalReg.photo_base64 && finalReg.roll_number) {
-      localStorage.setItem(`stse_photo_${finalReg.roll_number}`, finalReg.photo_base64);
-    }
-    return { success: true, registration: finalReg };
+    // Do NOT silently pretend DB save succeeded — show clear error so no student registration is lost!
+    console.error('Supabase insert failed for STSE registration:', lastError);
+    return {
+      success: false,
+      error: 'सर्वर से कनेक्शन में समस्या आई और फॉर्म सेव नहीं हो पाया। कृपया थोड़ी देर बाद दोबारा कोशिश करें या +91 99731 52070 पर कॉल/WhatsApp करें।',
+    };
   } catch (err: any) {
     console.error('STSE Registration Error:', err);
     return { success: false, error: err?.message || 'Registration failed' };
   }
 }
 
-export async function getRegistrationByRollOrPhone(
+// Returns ALL matches (supports siblings sharing father's mobile number)
+export async function getRegistrationsByRollOrPhone(
   search: string
-): Promise<STSERegistration | null> {
+): Promise<STSERegistration[]> {
   const clean = search.trim();
-  if (!clean) return null;
+  if (!clean) return [];
+
+  const results: STSERegistration[] = [];
+  const seenRolls = new Set<string>();
+
+  const attachPhoto = (reg: STSERegistration): STSERegistration => {
+    if (!reg.photo_base64 && reg.roll_number) {
+      const cachedPhoto = localStorage.getItem(`stse_photo_${reg.roll_number}`);
+      if (cachedPhoto) return { ...reg, photo_base64: cachedPhoto };
+    }
+    return reg;
+  };
 
   try {
     const { data, error } = await supabase
       .from('stse_registrations')
       .select('*')
       .or(`roll_number.ilike.%${clean}%,phone.eq.${clean},whatsapp.eq.${clean}`)
-      .limit(1);
+      .order('created_at', { ascending: false });
 
-    if (!error && data && data.length > 0) {
-      const reg = data[0];
-      if (!reg.photo_base64 && reg.roll_number) {
-        const cachedPhoto = localStorage.getItem(`stse_photo_${reg.roll_number}`);
-        if (cachedPhoto) reg.photo_base64 = cachedPhoto;
+    if (!error && data) {
+      for (const row of data) {
+        if (!seenRolls.has(row.roll_number)) {
+          seenRolls.add(row.roll_number);
+          results.push(attachPhoto(row));
+        }
       }
-      return reg;
     }
   } catch (err) {
     console.warn('Search in supabase failed, checking local cache', err);
   }
 
-  // Check local cache
+  // Also check local cache for legacy entries
   const cached: STSERegistration[] = JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
-  const match = cached.find(
-    (r) =>
-      r.roll_number?.toLowerCase() === clean.toLowerCase() ||
+  for (const r of cached) {
+    const matches =
+      r.roll_number?.toLowerCase().includes(clean.toLowerCase()) ||
       r.phone === clean ||
-      r.whatsapp === clean
-  );
-  return match || null;
+      r.whatsapp === clean;
+    if (matches && !seenRolls.has(r.roll_number)) {
+      seenRolls.add(r.roll_number);
+      results.push(attachPhoto(r));
+    }
+  }
+
+  return results;
+}
+
+export async function getRegistrationByRollOrPhone(
+  search: string
+): Promise<STSERegistration | null> {
+  const list = await getRegistrationsByRollOrPhone(search);
+  return list[0] || null;
 }
 
 export async function getAllSTSERegistrations(): Promise<STSERegistration[]> {
@@ -208,7 +272,6 @@ export async function getAllSTSERegistrations(): Promise<STSERegistration[]> {
     console.warn('Failed to fetch from DB', err);
   }
 
-  // Fallback to local cache
   return JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
 }
 
@@ -216,34 +279,11 @@ export async function updateSTSERegistrationMarks(
   id: string,
   marks: number
 ): Promise<boolean> {
-  // Calculate rank/scholarship helper
-  let scholarship_percentage = 10;
-  let prize_won = 'Participation Certificate + Free Exam Kit';
-
-  if (marks >= 45) {
-    scholarship_percentage = 100;
-    prize_won = '🥇 Rank 1: Smartwatch + Gold Trophy + 100% Free Tuition';
-  } else if (marks >= 40) {
-    scholarship_percentage = 75;
-    prize_won = '🥈 Rank 2-3: Sports Watch + Silver Trophy + 75% Off';
-  } else if (marks >= 32) {
-    scholarship_percentage = 50;
-    prize_won = '🥉 Rank 4-10: Books Kit + Bronze Trophy + 50% Off';
-  } else if (marks >= 25) {
-    scholarship_percentage = 35;
-    prize_won = '🎖️ Rank 11-25: 35% Scholarship + Merit Certificate';
-  } else if (marks >= 18) {
-    scholarship_percentage = 20;
-    prize_won = '📜 Rank 26-50: 20% Scholarship + Merit Certificate';
-  }
-
   try {
     const { error } = await supabase
       .from('stse_registrations')
       .update({
         marks_obtained: marks,
-        scholarship_percentage,
-        prize_won,
         status: 'evaluated',
       })
       .eq('id', id);
@@ -256,3 +296,85 @@ export async function updateSTSERegistrationMarks(
   }
 }
 
+export async function updateSTSERegistrationScholarship(
+  id: string,
+  scholarshipPercentage: number | null,
+  note?: string
+): Promise<boolean> {
+  try {
+    const { error } = await supabase
+      .from('stse_registrations')
+      .update({
+        scholarship_percentage: scholarshipPercentage,
+        prize_won: note ?? null,
+      })
+      .eq('id', id);
+
+    if (error) throw error;
+    return true;
+  } catch (err) {
+    console.error('Failed to update scholarship', err);
+    return false;
+  }
+}
+
+export async function deleteSTSERegistration(id: string): Promise<boolean> {
+  try {
+    const { error } = await supabase
+      .from('stse_registrations')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw error;
+    return true;
+  } catch (err) {
+    console.error('Failed to delete STSE registration', err);
+    return false;
+  }
+}
+
+// Compute actual ranks from marks_obtained (Top 10 highlighted for Up to 100% Scholarship)
+export async function recalculateSTSERanks(registrations: STSERegistration[]): Promise<{ updated: number; error?: string }> {
+  try {
+    const evaluated = registrations
+      .filter(r => r.id && typeof r.marks_obtained === 'number')
+      .sort((a, b) => (b.marks_obtained ?? 0) - (a.marks_obtained ?? 0));
+
+    if (evaluated.length === 0) {
+      return { updated: 0 };
+    }
+
+    let currentRank = 0;
+    let prevMarks: number | null = null;
+    let updatedCount = 0;
+
+    for (let i = 0; i < evaluated.length; i++) {
+      const r = evaluated[i];
+      const marks = r.marks_obtained ?? 0;
+      if (prevMarks === null || marks < prevMarks) {
+        currentRank = i + 1;
+        prevMarks = marks;
+      }
+
+      const prizeNote =
+        currentRank <= 10
+          ? `Top 10 Merit (Rank ${currentRank}) - Up to 100% Scholarship Eligible`
+          : `Rank ${currentRank} - Participation Certificate & Performance Report`;
+
+      const { error } = await supabase
+        .from('stse_registrations')
+        .update({
+          rank: currentRank,
+          prize_won: prizeNote,
+        })
+        .eq('id', r.id!);
+
+      if (!error) updatedCount++;
+    }
+
+    return { updated: updatedCount };
+  } catch (err: any) {
+    console.error('Failed to recalculate ranks', err);
+    return { updated: 0, error: err?.message || 'Rank calculation failed' };
+  }
+}

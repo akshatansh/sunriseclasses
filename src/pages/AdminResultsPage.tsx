@@ -2087,7 +2087,7 @@ export default function AdminResultsPage() {
                   <button onClick={() => setActiveTab('stse')}
                     className={`flex flex-col items-center justify-center gap-0.5 min-w-[72px] flex-shrink-0 py-3 transition-colors border-t-2 ${activeTab === 'stse' ? 'border-[#f5a623] text-[#f5a623]' : 'border-transparent text-slate-400'}`}>
                     <Trophy size={20} strokeWidth={activeTab === 'stse' ? 2.5 : 1.8} />
-                    <span className="text-[9px] font-bold uppercase tracking-wide">STSE 🎓</span>
+                    <span className="text-[9px] font-bold uppercase tracking-wide">STSE</span>
                   </button>
                 </>)}
               </div>

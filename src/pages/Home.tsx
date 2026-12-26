@@ -21,12 +21,12 @@ export default function Home() {
       />
       <Hero />
 
-      {/* STSE 2028 Mega Announcement Banner */}
+      {/* STSE 2028 Announcement Banner */}
       <section className="bg-[#06162f] py-4 sm:py-6 px-4 sm:px-6 lg:px-8 border-y border-[#f5a623]/30">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 bg-gradient-to-r from-[#0f2a5c] via-[#153e75] to-[#0f2a5c] p-4 sm:p-6 rounded-2xl border-2 border-[#f5a623]/60 shadow-2xl">
           <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#f5a623] to-[#d48806] text-[#0f2a5c] flex items-center justify-center shrink-0 shadow-lg text-2xl">
-              🏆
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#f5a623] to-[#d48806] text-[#0f2a5c] flex items-center justify-center shrink-0 shadow-lg">
+              <Award className="w-7 h-7" />
             </div>
             <div>
               <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#f5a623]/20 border border-[#f5a623]/40 text-[#f5a623] text-[11px] font-bold uppercase tracking-wider mb-1">
@@ -36,7 +36,7 @@ export default function Home() {
                 सनराइज प्रतिभा खोज परीक्षा 2028 (STSE) — Class 10th बैच
               </h3>
               <p className="text-amber-200/90 text-xs sm:text-sm mt-0.5">
-                Top 10 को <strong>Smartwatch, Trophies व 100% तक फीस माफ़ी</strong>! हर छात्र को फ्री <strong>Exam Kit + Certificate</strong>!
+                <strong>100% निःशुल्क परीक्षा!</strong> Top 10 छात्रों को <strong>Up to 100% तक Scholarship</strong> + हर छात्र को <strong>रैंक व कमजोरी रिपोर्ट कार्ड</strong>!
               </p>
             </div>
           </div>

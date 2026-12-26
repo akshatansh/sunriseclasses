@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Users, Search, Download, Edit2, Check, RefreshCw, Calendar, 
-  MapPin, Clock, Award, Trophy, Filter, CheckCircle2, FileSpreadsheet,
-  Printer, ArrowUpDown
+  Clock, Award, Trophy, FileSpreadsheet,
+  Printer, Trash2, Calculator
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { 
   getAllSTSERegistrations, updateSTSERegistrationMarks, 
-  getSTSEConfig, updateSTSEConfig 
+  getSTSEConfig, updateSTSEConfig, deleteSTSERegistration, recalculateSTSERanks
 } from '../lib/stse';
 import { generateAdmitCardPDF, cleanForPdf, STSERegistration, STSEConfig } from '../lib/admitCardPdf';
 
@@ -29,6 +29,10 @@ export default function AdminSTSE() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [marksInput, setMarksInput] = useState<string>('');
   const [savingMarks, setSavingMarks] = useState(false);
+  const [calculatingRanks, setCalculatingRanks] = useState(false);
+
+  // Unique schools for dropdown
+  const uniqueSchools = Array.from(new Set(registrations.map(r => r.school_name).filter(Boolean)));
 
   // Editing config
   const [showConfigModal, setShowConfigModal] = useState(false);
@@ -116,37 +120,65 @@ export default function AdminSTSE() {
     }
   };
 
-  // Export to CSV
+  const handleRecalculateRanks = async () => {
+    setCalculatingRanks(true);
+    const res = await recalculateSTSERanks(registrations);
+    setCalculatingRanks(false);
+    if (res.error) {
+      alert('रैंक निकालने में समस्या आई: ' + res.error);
+      return;
+    }
+    alert(`${res.updated} छात्रों की रैंक सफलतापूर्वक अपडेट हो गई!`);
+    fetchData();
+  };
+
+  const handleDelete = async (r: STSERegistration) => {
+    if (!r.id) return;
+    const confirmed = window.confirm(`क्या आप वाकई "${r.student_name}" (${r.roll_number}) का रजिस्ट्रेशन हटाना चाहते हैं?`);
+    if (!confirmed) return;
+    const ok = await deleteSTSERegistration(r.id);
+    if (ok) {
+      fetchData();
+    } else {
+      alert('रजिस्ट्रेशन हटाने में समस्या आई।');
+    }
+  };
+
+  // Export to CSV (UTF-8 BOM so Hindi names open cleanly in Excel)
   const handleExportCSV = () => {
-    if (registrations.length === 0) {
+    if (filtered.length === 0) {
       alert('डाउनलोड के लिए कोई डेटा नहीं है।');
       return;
     }
 
-    const headers = ['Roll Number', 'Student Name', 'Father Name', 'Phone', 'WhatsApp', 'School', 'Village/Area', 'Shift', 'Marks (out of 50)', 'Scholarship %', 'Prize Won', 'Registered At'];
-    const rows = registrations.map(r => [
-      r.roll_number,
-      `"${r.student_name}"`,
-      `"${r.father_name}"`,
-      r.phone,
-      r.whatsapp || r.phone,
-      `"${r.school_name}"`,
-      `"${r.village_area}"`,
-      `"${r.shift_preference}"`,
-      (r as any).marks_obtained ?? '',
-      (r as any).scholarship_percentage ? `${(r as any).scholarship_percentage}%` : '',
-      `"${(r as any).prize_won || ''}"`,
-      r.created_at ? new Date(r.created_at).toLocaleDateString() : '',
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const headers = ['Roll Number', 'Rank', 'Student Name', 'Father Name', 'Phone', 'WhatsApp', 'School', 'Village/Area', 'Shift', 'Marks (out of 50)', 'Scholarship %', 'Merit Status', 'Registered At'];
+    const rows = filtered.map(r => [
+      esc(r.roll_number),
+      r.rank ?? '',
+      esc(r.student_name),
+      esc(r.father_name),
+      esc(r.phone),
+      esc(r.whatsapp || r.phone),
+      esc(r.school_name),
+      esc(r.village_area),
+      esc(r.shift_preference),
+      r.marks_obtained ?? '',
+      r.scholarship_percentage ? `${r.scholarship_percentage}%` : '',
+      esc(r.prize_won || ''),
+      esc(r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN') : ''),
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvText = '\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `STSE_Registrations_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `STSE_2028_Registrations_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   // Print Attendance Sheet PDF for Exam Day
@@ -219,6 +251,15 @@ export default function AdminSTSE() {
           >
             <Calendar className="w-4 h-4 text-[#f5a623]" />
             <span>डेट व सेटिंग्स बदलें</span>
+          </button>
+
+          <button
+            onClick={handleRecalculateRanks}
+            disabled={calculatingRanks}
+            className="px-4 py-2.5 bg-blue-500 hover:bg-blue-600 text-white rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 shadow disabled:opacity-60"
+          >
+            <Calculator className="w-4 h-4" />
+            <span>{calculatingRanks ? 'रैंक बन रही है...' : 'रैंक निकालें'}</span>
           </button>
 
           <button
@@ -295,7 +336,7 @@ export default function AdminSTSE() {
           />
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <select
             value={selectedShift}
             onChange={e => setSelectedShift(e.target.value)}
@@ -304,6 +345,17 @@ export default function AdminSTSE() {
             <option value="all">सभी शिफ्ट (All Shifts)</option>
             <option value="Shift 1">Shift 1 (09:30 AM)</option>
             <option value="Shift 2">Shift 2 (11:30 AM)</option>
+          </select>
+
+          <select
+            value={selectedSchool}
+            onChange={e => setSelectedSchool(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-medium bg-white max-w-[220px]"
+          >
+            <option value="all">सभी स्कूल (All Schools)</option>
+            {uniqueSchools.map(sch => (
+              <option key={sch} value={sch}>{sch}</option>
+            ))}
           </select>
         </div>
       </div>
@@ -320,8 +372,8 @@ export default function AdminSTSE() {
                 <th className="py-3 px-4">स्कूल व गांव</th>
                 <th className="py-3 px-4">शिफ्ट</th>
                 <th className="py-3 px-4 text-center">अंक (50 में से)</th>
-                <th className="py-3 px-4 text-center">स्कॉलरशिप</th>
-                <th className="py-3 px-4 text-right">एडमिट कार्ड</th>
+                <th className="py-3 px-4 text-center">रैंक / मेरिट</th>
+                <th className="py-3 px-4 text-right">कार्रवाई</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
@@ -432,16 +484,18 @@ export default function AdminSTSE() {
                         )}
                       </td>
 
-                      {/* Scholarship Column */}
+                      {/* Rank / Merit Column */}
                       <td className="py-3.5 px-4 text-center">
-                        {scholarship ? (
+                        {r.rank ? (
                           <span className={`inline-block px-2.5 py-1 rounded-md text-xs font-black ${
-                            scholarship === 100
+                            r.rank <= 10
                               ? 'bg-amber-500 text-white shadow-sm'
-                              : scholarship >= 50
-                              ? 'bg-green-100 text-green-800 font-bold'
-                              : 'bg-blue-100 text-blue-800'
+                              : 'bg-slate-100 text-slate-700 font-bold'
                           }`}>
+                            Rank {r.rank}{r.rank <= 10 ? ' (Top 10)' : ''}
+                          </span>
+                        ) : scholarship ? (
+                          <span className="inline-block px-2.5 py-1 rounded-md text-xs font-bold bg-green-100 text-green-800">
                             {scholarship}% OFF
                           </span>
                         ) : (
@@ -449,16 +503,27 @@ export default function AdminSTSE() {
                         )}
                       </td>
 
-                      {/* Admit Card Download */}
-                      <td className="py-3.5 px-4 text-right">
-                        <button
-                          onClick={() => generateAdmitCardPDF(r, config)}
-                          className="px-2.5 py-1.5 bg-slate-100 hover:bg-[#0f2a5c] hover:text-white text-slate-700 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1"
-                          title="Download Admit Card"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          <span>PDF</span>
-                        </button>
+                      {/* Actions */}
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            onClick={() => generateAdmitCardPDF(r, config)}
+                            className="px-2.5 py-1.5 bg-slate-100 hover:bg-[#0f2a5c] hover:text-white text-slate-700 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1"
+                            title="Download Admit Card"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>PDF</span>
+                          </button>
+                          {r.id && (
+                            <button
+                              onClick={() => handleDelete(r)}
+                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                              title="Delete Registration"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -485,7 +550,7 @@ export default function AdminSTSE() {
                 </label>
                 <input
                   type="text"
-                  placeholder="उदा: 28 दिसंबर 2026 (रविवार को)"
+                  placeholder="उदा: 24 जनवरी 2027 (रविवार)"
                   value={configForm.exam_date || ''}
                   onChange={e => setConfigForm({ ...configForm, exam_date: e.target.value })}
                   className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm"
