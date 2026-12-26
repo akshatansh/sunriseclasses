@@ -2,7 +2,11 @@ import { supabase } from './supabase';
 import { STSERegistration, STSEConfig } from './admitCardPdf';
 
 const DEFAULT_STSE_CONFIG: STSEConfig = {
-  exam_date: 'शीघ्र घोषित होगी (To Be Announced)',
+  exam_date: '3 जनवरी 2027 (रविवार)',
+  admit_card_date: '1 जनवरी 2027',
+  result_date: '6 जनवरी 2027',
+  admit_card_released: false,
+  results_released: false,
   venue: 'Sunrise Classes & Academy, Main Market, Champanagar, Purnia (Bihar)',
   shifts: [
     'Shift 1: 09:30 AM - 10:30 AM',
@@ -333,43 +337,53 @@ export async function deleteSTSERegistration(id: string): Promise<boolean> {
   }
 }
 
-// Compute actual ranks from marks_obtained (Top 10 highlighted for Up to 100% Scholarship)
+// Compute CLASS-WISE ranks from marks_obtained (Class 8th, 9th, 10th ranked separately)
 export async function recalculateSTSERanks(registrations: STSERegistration[]): Promise<{ updated: number; error?: string }> {
   try {
-    const evaluated = registrations
-      .filter(r => r.id && typeof r.marks_obtained === 'number')
-      .sort((a, b) => (b.marks_obtained ?? 0) - (a.marks_obtained ?? 0));
+    const groups = new Map<string, STSERegistration[]>();
+    for (const r of registrations) {
+      if (!r.id || typeof r.marks_obtained !== 'number') continue;
+      const clsKey = (r.class_target || 'Class 10th').trim();
+      const list = groups.get(clsKey) || [];
+      list.push(r);
+      groups.set(clsKey, list);
+    }
 
-    if (evaluated.length === 0) {
+    if (groups.size === 0) {
       return { updated: 0 };
     }
 
-    let currentRank = 0;
-    let prevMarks: number | null = null;
     let updatedCount = 0;
 
-    for (let i = 0; i < evaluated.length; i++) {
-      const r = evaluated[i];
-      const marks = r.marks_obtained ?? 0;
-      if (prevMarks === null || marks < prevMarks) {
-        currentRank = i + 1;
-        prevMarks = marks;
+    for (const [clsName, list] of groups.entries()) {
+      list.sort((a, b) => (b.marks_obtained ?? 0) - (a.marks_obtained ?? 0));
+
+      let currentRank = 0;
+      let prevMarks: number | null = null;
+
+      for (let i = 0; i < list.length; i++) {
+        const r = list[i];
+        const marks = r.marks_obtained ?? 0;
+        if (prevMarks === null || marks < prevMarks) {
+          currentRank = i + 1;
+          prevMarks = marks;
+        }
+
+        const prizeNote =
+          currentRank <= 10
+            ? `${clsName} Top 10 Merit (Rank ${currentRank}) - Up to 100% Scholarship Eligible`
+            : `${clsName} Rank ${currentRank} - Participation Certificate & Scorecard`;
+
+        const { error } = await supabase
+          .from('stse_registrations')
+          .update({
+            rank: currentRank,
+            prize_won: prizeNote,
+          })
+          .eq('id', r.id!);
+
+        if (!error) updatedCount++;
       }
-
-      const prizeNote =
-        currentRank <= 10
-          ? `Top 10 Merit (Rank ${currentRank}) - Up to 100% Scholarship Eligible`
-          : `Rank ${currentRank} - Participation Certificate & Performance Report`;
-
-      const { error } = await supabase
-        .from('stse_registrations')
-        .update({
-          rank: currentRank,
-          prize_won: prizeNote,
-        })
-        .eq('id', r.id!);
-
-      if (!error) updatedCount++;
     }
 
     return { updated: updatedCount };

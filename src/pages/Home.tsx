@@ -33,10 +33,11 @@ export default function Home() {
                 <Award size={12} /> आधिकारिक छात्रवृत्ति परीक्षा 2028
               </div>
               <h3 className="text-lg sm:text-2xl font-black text-white">
-                सनराइज प्रतिभा खोज परीक्षा 2028 (STSE) — Class 10th बैच
+                सनराइज प्रतिभा खोज परीक्षा 2028 (STSE) — Class 8th, 9th &amp; 10th
               </h3>
               <p className="text-amber-200/90 text-xs sm:text-sm mt-0.5">
-                <strong>100% निःशुल्क परीक्षा!</strong> Top 10 छात्रों को <strong>Up to 100% तक Scholarship</strong> + हर छात्र को <strong>रैंक व कमजोरी रिपोर्ट कार्ड</strong>!
+                <strong>100% निःशुल्क!</strong> हर कक्षा में <strong>Top 10 को Up to 100% तक Scholarship</strong> |
+                एडमिट कार्ड: 1 Jan | परीक्षा: 3 Jan | रिजल्ट: 6 Jan
               </p>
             </div>
           </div>
@@ -44,7 +45,7 @@ export default function Home() {
             to="/stse"
             className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#f5a623] to-[#d48806] text-[#0f2a5c] font-black text-sm shrink-0 shadow-lg hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2"
           >
-            <span>STSE 2028 सूचना देखें (Coming Soon)</span>
+            <span>निःशुल्क रजिस्ट्रेशन करें</span>
             <ArrowRight size={16} />
           </Link>
         </div>
