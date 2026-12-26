@@ -262,6 +262,41 @@ export async function getRegistrationByRollOrPhone(
   return list[0] || null;
 }
 
+// Strict result lookup: requires BOTH Student Name + unique Roll Number (prevents peeking at others' results)
+export async function getResultByNameAndRoll(
+  studentName: string,
+  rollNumber: string
+): Promise<STSERegistration | null> {
+  const cleanName = normalizeName(studentName);
+  const cleanRoll = rollNumber.trim().toUpperCase();
+  if (!cleanName || !cleanRoll) return null;
+
+  try {
+    const { data, error } = await supabase
+      .from('stse_registrations')
+      .select('*')
+      .ilike('roll_number', cleanRoll)
+      .limit(1);
+
+    if (!error && data && data.length > 0) {
+      const reg = data[0];
+      const dbName = normalizeName(reg.student_name || '');
+      if (dbName === cleanName) {
+        if (!reg.photo_base64 && reg.roll_number) {
+          const cachedPhoto = localStorage.getItem(`stse_photo_${reg.roll_number}`);
+          if (cachedPhoto) reg.photo_base64 = cachedPhoto;
+        }
+        return reg;
+      }
+      return null;
+    }
+  } catch (err) {
+    console.warn('Result lookup error:', err);
+  }
+
+  return null;
+}
+
 export async function getAllSTSERegistrations(): Promise<STSERegistration[]> {
   try {
     const { data, error } = await supabase

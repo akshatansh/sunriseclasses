@@ -5,7 +5,7 @@ import {
   Calendar, Trophy, Lock
 } from 'lucide-react';
 import Seo from '../components/Seo';
-import { registerForSTSE, getRegistrationsByRollOrPhone, getSTSEConfig } from '../lib/stse';
+import { registerForSTSE, getRegistrationsByRollOrPhone, getResultByNameAndRoll, getSTSEConfig } from '../lib/stse';
 import {
   generateAdmitCardPDF,
   generateResultCardPDF,
@@ -130,11 +130,18 @@ export default function ScholarshipPage() {
   const [duplicateRegistration, setDuplicateRegistration] = useState<STSERegistration | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Shared lookup state for Admit Card & Result tabs
+  // Lookup state for Admit Card tab
   const [searchQuery, setSearchQuery] = useState('');
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchResults, setSearchResults] = useState<STSERegistration[]>([]);
   const [searchError, setSearchError] = useState('');
+
+  // Strict lookup state for Result tab (Name + Unique Roll Number)
+  const [resultName, setResultName] = useState('');
+  const [resultRoll, setResultRoll] = useState('');
+  const [resultLoading, setResultLoading] = useState(false);
+  const [resultRecord, setResultRecord] = useState<STSERegistration | null>(null);
+  const [resultError, setResultError] = useState('');
 
   const jumpToPortal = (tab: 'register' | 'admit' | 'result') => {
     setActiveTab(tab);
@@ -264,6 +271,24 @@ export default function ScholarshipPage() {
       setSearchResults(results);
     } else {
       setSearchError('कोई रजिस्ट्रेशन नहीं मिला। कृपया सही रोल नंबर या 10-अंकों का मोबाइल नंबर दर्ज करें।');
+    }
+  };
+
+  const handleResultLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResultError('');
+    setResultRecord(null);
+    if (!resultName.trim() || !resultRoll.trim()) {
+      setResultError('कृपया अपना पूरा नाम और यूनिक रोल नंबर (दोनों) दर्ज करें।');
+      return;
+    }
+    setResultLoading(true);
+    const record = await getResultByNameAndRoll(resultName.trim(), resultRoll.trim());
+    setResultLoading(false);
+    if (record) {
+      setResultRecord(record);
+    } else {
+      setResultError('कोई रिजल्ट नहीं मिला। कृपया ठीक वही नाम और रोल नंबर डालें जो आपके एडमिट कार्ड पर लिखा है।');
     }
   };
 
@@ -1214,7 +1239,7 @@ export default function ScholarshipPage() {
                   </h2>
                   <p className="text-xs text-gray-500 mt-0.5">
                     {config.results_released
-                      ? 'अपना रोल नंबर या मोबाइल नंबर दर्ज करके घर बैठे अपना रिजल्ट और स्कोरकार्ड PDF देखें।'
+                      ? 'अपना पूरा नाम और यूनिक रोल नंबर दर्ज करके अपना रिजल्ट और स्कोरकार्ड PDF डाउनलोड करें।'
                       : `STSE 2028 का परिणाम ${config.result_date || '6 जनवरी 2027'} को इसी पोर्टल पर घोषित किया जाएगा।`}
                   </p>
                 </div>
@@ -1226,129 +1251,139 @@ export default function ScholarshipPage() {
                       रिजल्ट घोषणा तिथि: {config.result_date || '6 जनवरी 2027'}
                     </div>
                     <p className="text-xs text-gray-600 max-w-sm mx-auto">
-                      परीक्षा ({config.exam_date || '3 जनवरी 2027'}) के बाद सभी छात्र-छात्राएं अपना रोल नंबर या मोबाइल नंबर डालकर घर बैठे रिजल्ट व स्कोरकार्ड डाउनलोड कर सकेंगे।
+                      परीक्षा ({config.exam_date || '3 जनवरी 2027'}) के बाद सभी छात्र-छात्राएं अपना पूरा नाम और यूनिक रोल नंबर डालकर घर बैठे रिजल्ट व स्कोरकार्ड PDF डाउनलोड कर सकेंगे।
                     </p>
                   </div>
                 ) : (
                   <>
-                    <form onSubmit={handleSearchLookup} className="space-y-3">
-                      <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1">
-                          रोल नंबर या मोबाइल नंबर दर्ज करें
-                        </label>
-                        <div className="flex gap-2">
+                    <form onSubmit={handleResultLookup} className="space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-bold text-gray-700 mb-1">
+                            छात्र / छात्रा का पूरा नाम <span className="text-red-500">*</span>
+                          </label>
                           <input
                             type="text"
-                            placeholder="Roll No. या 10-अंकों का मोबाइल नंबर"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="flex-grow px-3 py-2.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#0f2a5c]"
+                            required
+                            placeholder="जैसे: Rahul Kumar"
+                            value={resultName}
+                            onChange={(e) => setResultName(e.target.value)}
+                            className="w-full px-3 py-2.5 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#0f2a5c]"
                           />
-                          <button
-                            type="submit"
-                            disabled={searchLoading}
-                            className="px-5 py-2.5 bg-[#0f2a5c] text-white font-bold rounded text-sm hover:bg-[#1a3a7a] transition-colors flex items-center gap-1.5 shrink-0"
-                          >
-                            <Search className="w-4 h-4" />
-                            {searchLoading ? 'खोज रहे...' : 'रिजल्ट देखें'}
-                          </button>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-gray-700 mb-1">
+                            यूनिक रोल नंबर <span className="text-red-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="जैसे: STSE-2028-101"
+                            value={resultRoll}
+                            onChange={(e) => setResultRoll(e.target.value.toUpperCase())}
+                            className="w-full px-3 py-2.5 border border-gray-300 rounded text-sm uppercase focus:outline-none focus:border-[#0f2a5c]"
+                          />
                         </div>
                       </div>
+                      <button
+                        type="submit"
+                        disabled={resultLoading}
+                        className="w-full py-2.5 bg-[#0f2a5c] text-white font-bold rounded text-sm hover:bg-[#1a3a7a] transition-colors flex items-center justify-center gap-1.5"
+                      >
+                        <Search className="w-4 h-4" />
+                        {resultLoading ? 'खोज रहे हैं...' : 'रिजल्ट देखें व PDF डाउनलोड करें'}
+                      </button>
                     </form>
 
-                    {searchError && (
+                    {resultError && (
                       <div className="mt-4 p-3 border border-red-200 bg-red-50 rounded text-sm text-red-700 flex items-start gap-2">
                         <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                        {searchError}
+                        {resultError}
                       </div>
                     )}
 
-                    {searchResults.length > 0 && (
-                      <div className="mt-5 space-y-4">
-                        {searchResults.map((res) => {
-                          if (res.status === 'rejected') {
-                            return (
-                              <div key={res.roll_number} className="border-2 border-red-300 rounded-xl bg-red-50 p-4 text-xs text-red-800">
-                                <div className="font-bold text-sm mb-1">{res.student_name} ({res.roll_number})</div>
-                                यह आवेदन अस्वीकार (Rejected) कर दिया गया है।
-                                {res.rejection_reason ? ` कारण: ${res.rejection_reason}।` : ''} अधिक जानकारी के लिए संपर्क करें: +91 99731 52070
+                    {resultRecord && (() => {
+                      const res = resultRecord;
+                      if (res.status === 'rejected') {
+                        return (
+                          <div className="mt-5 border-2 border-red-300 rounded-xl bg-red-50 p-4 text-xs text-red-800">
+                            <div className="font-bold text-sm mb-1">{res.student_name} ({res.roll_number})</div>
+                            यह आवेदन अस्वीकार (Rejected) कर दिया गया है।
+                            {res.rejection_reason ? ` कारण: ${res.rejection_reason}।` : ''} अधिक जानकारी के लिए संपर्क करें: +91 99731 52070
+                          </div>
+                        );
+                      }
+                      const hasMarks = typeof res.marks_obtained === 'number';
+                      const pct = hasMarks ? ((res.marks_obtained! / 50) * 100).toFixed(1) : null;
+                      const isTop10 = Boolean(res.rank && res.rank <= 10);
+
+                      return (
+                        <div
+                          className={`mt-5 border-2 rounded-xl overflow-hidden bg-white shadow-sm ${
+                            isTop10 ? 'border-[#f5a623]' : 'border-gray-200'
+                          }`}
+                        >
+                          <div className="bg-[#0f2a5c] text-white px-4 py-2.5 flex items-center justify-between">
+                            <div>
+                              <div className="font-bold text-sm">{res.student_name}</div>
+                              <div className="text-[11px] text-blue-200">{res.class_target || 'Class 10th'}</div>
+                            </div>
+                            <span className="text-xs font-bold px-2.5 py-1 bg-[#f5a623] text-[#0f2a5c] rounded">
+                              {res.roll_number}
+                            </span>
+                          </div>
+
+                          <div className="p-4 space-y-3">
+                            <div className="grid grid-cols-3 gap-2 text-center">
+                              <div className="bg-gray-50 border border-gray-200 rounded p-2.5">
+                                <div className="text-[10px] font-bold text-gray-500 uppercase">अंक</div>
+                                <div className="text-lg font-extrabold text-[#0f2a5c]">
+                                  {hasMarks ? `${res.marks_obtained}/50` : 'N/A'}
+                                </div>
                               </div>
-                            );
-                          }
-                          const hasMarks = typeof res.marks_obtained === 'number';
-                          const pct = hasMarks ? ((res.marks_obtained! / 50) * 100).toFixed(1) : null;
-                          const isTop10 = Boolean(res.rank && res.rank <= 10);
-
-                          return (
-                            <div
-                              key={res.roll_number}
-                              className={`border-2 rounded-xl overflow-hidden bg-white shadow-sm ${
-                                isTop10 ? 'border-[#f5a623]' : 'border-gray-200'
-                              }`}
-                            >
-                              <div className="bg-[#0f2a5c] text-white px-4 py-2.5 flex items-center justify-between">
-                                <div>
-                                  <div className="font-bold text-sm">{res.student_name}</div>
-                                  <div className="text-[11px] text-blue-200">{res.class_target || 'Class 10th'}</div>
+                              <div className="bg-gray-50 border border-gray-200 rounded p-2.5">
+                                <div className="text-[10px] font-bold text-gray-500 uppercase">प्रतिशत</div>
+                                <div className="text-lg font-extrabold text-green-700">
+                                  {pct ? `${pct}%` : '-'}
                                 </div>
-                                <span className="text-xs font-bold px-2.5 py-1 bg-[#f5a623] text-[#0f2a5c] rounded">
-                                  {res.roll_number}
-                                </span>
                               </div>
-
-                              <div className="p-4 space-y-3">
-                                <div className="grid grid-cols-3 gap-2 text-center">
-                                  <div className="bg-gray-50 border border-gray-200 rounded p-2.5">
-                                    <div className="text-[10px] font-bold text-gray-500 uppercase">अंक</div>
-                                    <div className="text-lg font-extrabold text-[#0f2a5c]">
-                                      {hasMarks ? `${res.marks_obtained}/50` : 'N/A'}
-                                    </div>
-                                  </div>
-                                  <div className="bg-gray-50 border border-gray-200 rounded p-2.5">
-                                    <div className="text-[10px] font-bold text-gray-500 uppercase">प्रतिशत</div>
-                                    <div className="text-lg font-extrabold text-green-700">
-                                      {pct ? `${pct}%` : '-'}
-                                    </div>
-                                  </div>
-                                  <div className={`border rounded p-2.5 ${isTop10 ? 'bg-amber-50 border-amber-300' : 'bg-gray-50 border-gray-200'}`}>
-                                    <div className="text-[10px] font-bold text-gray-500 uppercase">कक्षा रैंक</div>
-                                    <div className={`text-lg font-extrabold ${isTop10 ? 'text-amber-700' : 'text-[#0f2a5c]'}`}>
-                                      {res.rank ? `#${res.rank}` : '-'}
-                                    </div>
-                                  </div>
+                              <div className={`border rounded p-2.5 ${isTop10 ? 'bg-amber-50 border-amber-300' : 'bg-gray-50 border-gray-200'}`}>
+                                <div className="text-[10px] font-bold text-gray-500 uppercase">कक्षा रैंक</div>
+                                <div className={`text-lg font-extrabold ${isTop10 ? 'text-amber-700' : 'text-[#0f2a5c]'}`}>
+                                  {res.rank ? `#${res.rank}` : '-'}
                                 </div>
-
-                                <div
-                                  className={`p-3 rounded text-xs font-semibold text-center ${
-                                    isTop10
-                                      ? 'bg-amber-50 border border-amber-300 text-amber-900'
-                                      : 'bg-blue-50 border border-blue-200 text-[#0f2a5c]'
-                                  }`}
-                                >
-                                  {isTop10
-                                    ? res.scholarship_percentage
-                                      ? `बधाई हो! आप Top 10 में हैं — ${res.scholarship_percentage}% Scholarship स्वीकृत।`
-                                      : 'बधाई हो! आप अपनी कक्षा के Top 10 में हैं — Up to 100% Scholarship के लिए पात्र!'
-                                    : hasMarks
-                                    ? 'परीक्षा में शामिल होने के लिए धन्यवाद! अपना स्कोरकार्ड डाउनलोड करें और काउंसलिंग के लिए मिलें।'
-                                    : 'इस रोल नंबर का परिणाम अभी अपलोड नहीं हुआ है।'}
-                                </div>
-
-                                {hasMarks && (
-                                  <button
-                                    onClick={() => generateResultCardPDF(res, config)}
-                                    className="w-full py-2.5 bg-green-700 hover:bg-green-800 text-white font-bold rounded text-sm transition-colors flex items-center justify-center gap-2"
-                                  >
-                                    <Download className="w-4 h-4" />
-                                    स्कोरकार्ड PDF डाउनलोड करें
-                                  </button>
-                                )}
                               </div>
                             </div>
-                          );
-                        })}
-                      </div>
-                    )}
+
+                            <div
+                              className={`p-3 rounded text-xs font-semibold text-center ${
+                                isTop10
+                                  ? 'bg-amber-50 border border-amber-300 text-amber-900'
+                                  : 'bg-blue-50 border border-blue-200 text-[#0f2a5c]'
+                              }`}
+                            >
+                              {isTop10
+                                ? res.scholarship_percentage
+                                  ? `बधाई हो! आप Top 10 में हैं — ${res.scholarship_percentage}% Scholarship स्वीकृत।`
+                                  : 'बधाई हो! आप अपनी कक्षा के Top 10 में हैं — Up to 100% Scholarship के लिए पात्र!'
+                                : hasMarks
+                                ? 'परीक्षा में शामिल होने के लिए धन्यवाद! अपना स्कोरकार्ड डाउनलोड करें और काउंसलिंग के लिए मिलें।'
+                                : 'इस रोल नंबर का परिणाम अभी अपलोड नहीं हुआ है।'}
+                            </div>
+
+                            {hasMarks && (
+                              <button
+                                onClick={() => generateResultCardPDF(res, config)}
+                                className="w-full py-2.5 bg-green-700 hover:bg-green-800 text-white font-bold rounded text-sm transition-colors flex items-center justify-center gap-2"
+                              >
+                                <Download className="w-4 h-4" />
+                                स्कोरकार्ड PDF डाउनलोड करें
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </>
                 )}
               </div>
