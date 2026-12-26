@@ -420,7 +420,7 @@ export default function ScholarshipPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5] text-gray-800 font-sans">
+    <div className="min-h-screen bg-[#f5f3ee] text-[#1f2937] font-sans antialiased">
       <Seo
         title="STSE 2027-28 | Class 8th, 9th & 10th Scholarship Test - Sunrise Classes"
         description="Free offline OMR scholarship test (STSE 2027-28) for Class 8th, 9th & 10th students in Champanagar, Purnia. Exam: 3 Jan 2027, Admit Card: 1 Jan 2027, Result: 6 Jan 2027. Top 10 eligible for up to 100% scholarship."
@@ -429,161 +429,164 @@ export default function ScholarshipPage() {
       />
 
       {/* ═══════════════════════════════════════════════
-          INSTITUTIONAL HEADER (Mobile-first)
+          INSTITUTIONAL MASTHEAD
       ═══════════════════════════════════════════════ */}
-      <header className="bg-[#0f2a5c] text-white">
-        <div className="max-w-5xl mx-auto px-3 sm:px-4 py-3.5 sm:py-5 flex flex-col sm:flex-row items-center gap-2.5 sm:gap-4">
-          <div className="flex items-center gap-3 flex-1 w-full sm:w-auto justify-center sm:justify-start">
+      <header className="bg-[#0b1f44] text-white">
+        <div className="max-w-5xl mx-auto px-4 py-3.5 sm:py-4 flex flex-col sm:flex-row items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-3.5 flex-1 w-full sm:w-auto">
             <img
               src="/sunrise-logo.png"
               alt="Sunrise Classes Logo"
-              className="w-12 h-12 sm:w-16 sm:h-16 object-contain rounded bg-white p-1 shrink-0"
+              className="w-11 h-11 sm:w-14 sm:h-14 object-contain rounded-sm bg-white p-1 shrink-0 ring-1 ring-white/20"
               onError={(e) => {
                 (e.target as HTMLImageElement).style.display = 'none';
               }}
             />
             <div className="min-w-0">
-              <div className="text-[10px] sm:text-[11px] font-semibold tracking-widest uppercase text-[#f5a623]">
+              <div className="text-[10px] sm:text-[11px] font-semibold tracking-[0.18em] uppercase text-[#e5b342]">
                 Sunrise Classes &amp; Academy
               </div>
-              <div className="text-lg sm:text-2xl font-bold leading-tight text-white truncate">
+              <div className="text-base sm:text-xl font-bold leading-tight text-white truncate">
                 सनराइज क्लासेज एवं अकादमी
               </div>
-              <div className="text-[11px] sm:text-xs text-blue-200 mt-0.5">
+              <div className="text-[11px] text-slate-300 mt-0.5 truncate">
                 Nikhar Gramin Vikash Sansthan Building, Champanagar, Purnia — 854201
               </div>
             </div>
           </div>
-          <div className="w-full sm:w-auto flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 border-t border-white/10 sm:border-0 pt-2 sm:pt-0">
+          <div className="w-full sm:w-auto flex sm:flex-col items-center sm:items-end justify-between gap-1.5 shrink-0 border-t border-white/10 sm:border-0 pt-2 sm:pt-0">
             <a
               href="tel:9973152070"
-              className="flex items-center gap-1.5 text-[#0f2a5c] bg-[#f5a623] sm:bg-transparent sm:text-[#f5a623] px-3 py-1 sm:p-0 rounded-full font-bold text-xs sm:text-base hover:underline"
+              className="inline-flex items-center gap-1.5 text-[#f3ca65] font-semibold text-xs sm:text-sm hover:text-white transition-colors tabular-nums"
             >
-              <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <Phone className="w-3.5 h-3.5" />
               +91 99731 52070
             </a>
-            <div className="text-[10px] sm:text-xs text-blue-200">सोम–शनि: 7 AM – 7 PM</div>
+            <div className="text-[10px] sm:text-[11px] text-slate-400">सोम–शनि · 7:00 AM – 7:00 PM</div>
           </div>
         </div>
-        <div className="h-1 bg-[#f5a623]" />
+        <div className="h-[3px] bg-[#c98e17]" />
       </header>
 
       {/* ═══════════════════════════════════════════════
-          HERO / OFFICIAL NOTIFICATION BANNER
+          OFFICIAL EXAMINATION BULLETIN HERO
       ═══════════════════════════════════════════════ */}
-      <section className="bg-white border-b-4 border-[#0f2a5c]">
-        <div className="max-w-5xl mx-auto px-3.5 sm:px-4 py-6 sm:py-10">
-          <div className="text-center">
-            <div className="inline-block border border-[#0f2a5c] text-[#0f2a5c] text-[10px] sm:text-xs font-bold uppercase tracking-wider px-3 py-1 mb-3 rounded-sm">
-              STSE 2027-28 | कक्षा 8वीं, 9वीं और 10वीं
+      <section className="bg-white border-b border-[#ddd9ce]">
+        <div className="max-w-5xl mx-auto px-4 py-7 sm:py-11">
+          <div className="max-w-3xl mx-auto text-center">
+            <div className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-bold tracking-[0.16em] uppercase text-[#0b1f44] border-b-2 border-[#c98e17] pb-1 mb-4">
+              आधिकारिक परीक्षा सूचना · STSE 2027-28
             </div>
-            <h1 className="text-xl sm:text-4xl font-extrabold text-[#0f2a5c] leading-snug mb-1">
+            <h1 className="text-2xl sm:text-[2.5rem] font-extrabold text-[#0b1f44] leading-[1.2] tracking-tight mb-2">
               सनराइज प्रतिभा खोज एवं छात्रवृत्ति परीक्षा
             </h1>
-            <div className="text-xs sm:text-xl font-bold text-[#d48806] tracking-wide mb-3">
-              Sunrise Talent Search Examination 2027-28
+            <div className="text-xs sm:text-base font-semibold text-[#8f640d] tracking-wide mb-4">
+              Sunrise Talent Search Examination · Class 8th, 9th &amp; 10th
             </div>
-
-            {/* Mobile-friendly quick highlight pills */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-3.5">
-              <span className="px-2.5 py-1 rounded-full bg-green-50 border border-green-300 text-green-800 text-[11px] sm:text-xs font-bold">
-                ✓ 100% फ्री परीक्षा
-              </span>
-              <span className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900 text-[11px] sm:text-xs font-bold">
-                ★ Top 10: Up to 100% Scholarship
-              </span>
-              <span className="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#0f2a5c] text-[11px] sm:text-xs font-bold">
-                ऑफलाइन OMR टेस्ट
-              </span>
-            </div>
-
-            <p className="max-w-2xl mx-auto text-xs sm:text-base text-gray-600 leading-relaxed">
-              चंपानगर एवं आसपास के 8 KM क्षेत्र के छात्रों के लिए बिल्कुल निःशुल्क परीक्षा।
-              हर कक्षा के <strong>Top 10 छात्रों को Up to 100% तक Scholarship</strong> और घर बैठे ऑनलाइन स्कोरकार्ड!
+            <p className="max-w-2xl mx-auto text-xs sm:text-[15px] text-slate-600 leading-relaxed">
+              चंपानगर एवं आसपास के 8 KM क्षेत्र के छात्र-छात्राओं के लिए पूर्णतः निःशुल्क ऑफलाइन OMR परीक्षा।
+              प्रत्येक कक्षा की अलग मेरिट सूची — <strong className="text-[#0b1f44]">Top 10 छात्रों को Up to 100% तक Scholarship</strong> एवं ऑनलाइन स्कोरकार्ड।
             </p>
 
-            {/* Quick CTA Buttons */}
-            <div className="mt-5 sm:mt-7 grid grid-cols-2 sm:flex sm:flex-row items-center justify-center gap-2.5 sm:gap-3">
+            {/* Primary Actions — Clean, crisp geometry, zero emojis */}
+            <div className="mt-6 sm:mt-8 grid grid-cols-2 sm:inline-flex items-center justify-center gap-2.5 sm:gap-3 w-full sm:w-auto">
               <button
                 onClick={() => jumpToPortal('register')}
-                className="col-span-2 sm:w-auto px-7 py-3 bg-[#f5a623] text-[#0f2a5c] font-extrabold rounded-lg sm:rounded text-sm hover:bg-amber-400 transition-colors shadow"
+                className="col-span-2 sm:w-auto px-7 py-3 bg-[#0b1f44] hover:bg-[#152f61] text-white font-bold rounded-md text-sm transition-colors inline-flex items-center justify-center gap-2 border border-[#0b1f44]"
               >
-                ➤ अभी निःशुल्क फॉर्म भरें
+                निःशुल्क पंजीकरण करें
+                <ChevronRight className="w-4 h-4 text-[#e5b342]" />
               </button>
               <button
                 onClick={() => jumpToPortal('admit')}
-                className="w-full sm:w-auto px-4 sm:px-6 py-2.5 sm:py-3 bg-white border-2 border-[#0f2a5c] text-[#0f2a5c] font-bold rounded-lg sm:rounded text-xs sm:text-sm hover:bg-blue-50 transition-colors"
+                className="w-full sm:w-auto px-5 py-3 bg-white border border-[#0b1f44]/30 text-[#0b1f44] font-semibold rounded-md text-xs sm:text-sm hover:border-[#0b1f44] hover:bg-[#f5f3ee] transition-colors inline-flex items-center justify-center gap-1.5"
               >
-                ↓ एडमिट कार्ड
+                <Download className="w-3.5 h-3.5" />
+                एडमिट कार्ड
               </button>
               <button
                 onClick={() => jumpToPortal('result')}
-                className="w-full sm:w-auto px-4 sm:px-6 py-2.5 sm:py-3 bg-[#0f2a5c] text-white font-bold rounded-lg sm:rounded text-xs sm:text-sm hover:bg-[#1a3a7a] transition-colors"
+                className="w-full sm:w-auto px-5 py-3 bg-white border border-[#ddd9ce] text-slate-700 font-semibold rounded-md text-xs sm:text-sm hover:border-[#0b1f44] hover:text-[#0b1f44] transition-colors inline-flex items-center justify-center gap-1.5"
               >
+                <Trophy className="w-3.5 h-3.5 text-[#c98e17]" />
                 रिजल्ट देखें
               </button>
             </div>
-            <p className="text-[11px] text-gray-500 mt-2.5">
-              * फॉर्म भरने में सिर्फ़ 1 मिनट लगता है।
-            </p>
+          </div>
+
+          {/* Editorial Key-Facts Strip (Hairline grid — zero AI pills) */}
+          <div className="mt-8 sm:mt-10 border-t border-b border-[#ddd9ce] grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 divide-x divide-[#ddd9ce]">
+            {[
+              { label: 'परीक्षा शुल्क', value: '₹0 (निःशुल्क)', sub: 'सभी छात्रों के लिए' },
+              { label: 'पात्र कक्षाएं', value: '8वीं, 9वीं, 10वीं', sub: 'अलग-अलग मेरिट' },
+              { label: 'छात्रवृत्ति', value: 'Up to 100%', sub: 'Top 10 · कक्षा-वार' },
+              { label: 'परीक्षा माध्यम', value: 'Offline OMR', sub: '3 जनवरी 2027' },
+            ].map((stat) => (
+              <div key={stat.label} className="px-3 py-3.5 sm:py-4 text-center bg-[#faf9f6]">
+                <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
+                  {stat.label}
+                </div>
+                <div className="text-sm sm:text-base font-extrabold text-[#0b1f44] mt-0.5 tabular-nums">
+                  {stat.value}
+                </div>
+                <div className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5">{stat.sub}</div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      <div className="max-w-5xl mx-auto px-3 sm:px-4 py-5 sm:py-8 space-y-6 sm:space-y-8">
+      <div className="max-w-5xl mx-auto px-3 sm:px-4 py-6 sm:py-9 space-y-6 sm:space-y-8">
 
         {/* ═══════════════════════════════════════════════
-            OFFICIAL 4-STEP EXAM TIMELINE (2x2 on Mobile)
+            OFFICIAL 4-STEP EXAM TIMELINE (Editorial Grid)
         ═══════════════════════════════════════════════ */}
-        <section className="bg-white border border-gray-200 rounded shadow-sm overflow-hidden">
-          <div className="bg-[#0f2a5c] text-white px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#f5a623] shrink-0" />
-            परीक्षा कार्यक्रम — Exam Schedule
+        <section className="bg-white border border-[#ddd9ce] rounded-md overflow-hidden">
+          <div className="bg-[#0b1f44] text-white px-4 sm:px-5 py-2.5 text-[11px] sm:text-xs font-bold uppercase tracking-[0.14em] flex items-center gap-2 border-b-2 border-[#c98e17]">
+            <Calendar className="w-3.5 h-3.5 text-[#e5b342] shrink-0" />
+            परीक्षा कार्यक्रम · Official Exam Schedule
           </div>
-          <div className="p-3 sm:p-5 grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 divide-[#ddd9ce]">
             {timelineSteps.map((item) => (
               <div
                 key={item.step}
-                className={`rounded border p-2.5 sm:p-3.5 relative ${
-                  item.status === 'active'
-                    ? 'border-[#0f2a5c] bg-blue-50/70'
-                    : 'border-gray-200 bg-gray-50/70'
+                className={`p-3.5 sm:p-4 ${
+                  item.status === 'active' ? 'bg-[#faf8f1]' : 'bg-white'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1 mb-1">
-                  <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                <div className="flex items-center justify-between gap-1 mb-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
                     {item.step}
                   </span>
                   {item.status === 'active' && (
-                    <span className="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-green-600 text-white">
+                    <span className="inline-flex items-center gap-1 text-[9px] font-bold tracking-wider uppercase text-emerald-700">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                       LIVE
                     </span>
                   )}
                 </div>
-                <div className="text-xs sm:text-sm font-bold text-[#0f2a5c] leading-snug">{item.title}</div>
-                <div className="text-[11px] sm:text-xs font-bold text-amber-700 mt-0.5">{item.date}</div>
-                <div className="text-[10px] sm:text-[11px] text-gray-600 mt-1 leading-snug hidden sm:block">{item.desc}</div>
+                <div className="text-xs sm:text-sm font-bold text-[#0b1f44] leading-snug">{item.title}</div>
+                <div className="text-[11px] sm:text-xs font-bold text-[#8f640d] mt-1 tabular-nums">{item.date}</div>
+                <div className="text-[11px] text-slate-500 mt-1 leading-snug hidden sm:block">{item.desc}</div>
               </div>
             ))}
           </div>
         </section>
 
         {/* ═══════════════════════════════════════════════
-            WHY PARTICIPATE (Rural Student & Parent Trust)
+            WHY PARTICIPATE (Clean Editorial Columns)
         ═══════════════════════════════════════════════ */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <section className="bg-white border border-[#ddd9ce] rounded-md grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 divide-[#ddd9ce]">
           {[
             { icon: Award, title: 'Class-wise Top 10', desc: '8th, 9th और 10th — तीनों में अलग रैंक और Up to 100% तक Scholarship' },
             { icon: FileCheck2, title: 'असली OMR अनुभव', desc: 'बोर्ड परीक्षा से पहले OMR शीट व समय प्रबंधन का सीधा अभ्यास' },
-            { icon: BarChart3, title: 'घर बैठे ऑनलाइन रिजल्ट', desc: '6 जनवरी को मोबाइल से रोल नंबर डालकर अपना स्कोरकार्ड डाउनलोड करें' },
-            { icon: Users, title: '100% निःशुल्क परीक्षा', desc: 'कोई फॉर्म शुल्क नहीं — चंपानगर व आसपास के सभी छात्रों के लिए खुला' },
+            { icon: BarChart3, title: 'ऑनलाइन स्कोरकार्ड', desc: '6 जनवरी को मोबाइल से रोल नंबर डालकर अपना रिजल्ट डाउनलोड करें' },
+            { icon: Users, title: 'पूर्णतः निःशुल्क', desc: 'कोई फॉर्म शुल्क नहीं — चंपानगर व आसपास के सभी छात्रों के लिए खुला' },
           ].map(({ icon: Icon, title, desc }) => (
-            <div key={title} className="bg-white border border-gray-200 rounded p-4 shadow-sm">
-              <div className="w-9 h-9 rounded bg-[#0f2a5c]/10 text-[#0f2a5c] flex items-center justify-center mb-2.5">
-                <Icon className="w-5 h-5" />
-              </div>
-              <div className="text-sm font-bold text-[#0f2a5c] mb-1">{title}</div>
-              <p className="text-xs text-gray-600 leading-relaxed">{desc}</p>
+            <div key={title} className="p-4 sm:p-5">
+              <Icon className="w-5 h-5 text-[#c98e17] mb-2.5" strokeWidth={1.75} />
+              <div className="text-xs sm:text-sm font-bold text-[#0b1f44] mb-1">{title}</div>
+              <p className="text-[11px] sm:text-xs text-slate-600 leading-relaxed">{desc}</p>
             </div>
           ))}
         </section>
@@ -591,41 +594,41 @@ export default function ScholarshipPage() {
         {/* ═══════════════════════════════════════════════
             DIRECTOR'S MESSAGE
         ═══════════════════════════════════════════════ */}
-        <section className="bg-white border border-gray-200 rounded shadow-sm overflow-hidden">
-          <div className="bg-[#0f2a5c] text-white px-5 py-2.5 text-sm font-bold uppercase tracking-wider">
-            निदेशक महोदय का संदेश — Director's Message
+        <section className="bg-white border border-[#ddd9ce] rounded-md overflow-hidden">
+          <div className="bg-[#0b1f44] text-white px-5 py-2.5 text-[11px] sm:text-xs font-bold uppercase tracking-[0.14em] border-b-2 border-[#c98e17]">
+            निदेशक महोदय का संदेश · Director's Message
           </div>
-          <div className="p-5 sm:p-6 flex flex-col sm:flex-row gap-6">
+          <div className="p-5 sm:p-7 flex flex-col sm:flex-row gap-6 items-start">
             <div className="shrink-0 mx-auto sm:mx-0">
               <img
                 src="/director_photo.jpg"
                 alt="Director — Sunrise Classes"
-                className="w-28 h-28 sm:w-32 sm:h-32 object-cover rounded border-2 border-[#f5a623]"
+                className="w-24 h-24 sm:w-28 sm:h-28 object-cover rounded-sm border border-[#ddd9ce] ring-1 ring-[#c98e17]/40 ring-offset-2"
                 onError={(e) => {
                   (e.target as HTMLImageElement).style.display = 'none';
                 }}
               />
-              <div className="text-center mt-1.5 text-xs text-gray-500 leading-tight">
-                <div className="font-bold text-gray-700">निदेशक</div>
+              <div className="text-center mt-2 text-[11px] text-slate-500 leading-tight">
+                <div className="font-bold text-[#0b1f44]">निदेशक</div>
                 <div>सनराइज क्लासेज</div>
               </div>
             </div>
-            <div>
-              <p className="text-sm sm:text-base text-gray-700 leading-relaxed mb-3">
+            <div className="border-l-0 sm:border-l sm:border-[#e6e3da] sm:pl-6">
+              <p className="text-sm font-semibold text-[#0b1f44] mb-2.5">
                 प्रिय अभिभावक एवं छात्र-छात्राओं,
               </p>
-              <p className="text-sm text-gray-600 leading-relaxed mb-3">
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-3">
                 STSE 2027-28 का उद्देश्य हमारे क्षेत्र — चंपानगर एवं आसपास के गांवों — के{' '}
-                <strong>कक्षा 8वीं, 9वीं और 10वीं</strong> के प्रतिभाशाली बच्चों को एक सही मंच देना है।
+                <strong className="text-slate-800">कक्षा 8वीं, 9वीं और 10वीं</strong> के प्रतिभाशाली बच्चों को एक सही मंच देना है।
                 हर कक्षा की अलग मेरिट लिस्ट बनेगी ताकि मुकाबला पूरी तरह निष्पक्ष हो।
-                हर कक्षा के <strong>Top 10 छात्रों को Up to 100% तक Scholarship</strong> का अवसर मिलेगा।
+                हर कक्षा के <strong className="text-[#0b1f44]">Top 10 छात्रों को Up to 100% तक Scholarship</strong> का अवसर मिलेगा।
               </p>
-              <p className="text-sm text-gray-600 leading-relaxed">
-                अभी अपना निःशुल्क फॉर्म भरकर रोल नंबर प्राप्त करें। <strong>{config.admit_card_date || '1 जनवरी 2027'}</strong> से एडमिट कार्ड
-                और परीक्षा के बाद <strong>{config.result_date || '6 जनवरी 2027'}</strong> को अपना ऑनलाइन रिजल्ट घर बैठे इसी पेज पर देख सकेंगे।
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                अभी अपना निःशुल्क फॉर्म भरकर रोल नंबर प्राप्त करें। <strong className="text-slate-800">{config.admit_card_date || '1 जनवरी 2027'}</strong> से एडमिट कार्ड
+                और परीक्षा के बाद <strong className="text-slate-800">{config.result_date || '6 जनवरी 2027'}</strong> को अपना ऑनलाइन रिजल्ट घर बैठे इसी पेज पर देख सकेंगे।
               </p>
-              <div className="mt-4 text-xs text-gray-500 font-medium">
-                — निदेशक, सनराइज क्लासेज एवं अकादमी, चंपानगर
+              <div className="mt-4 pt-3 border-t border-[#eeeae0] text-[11px] text-slate-500 font-semibold">
+                — निदेशक, सनराइज क्लासेज एवं अकादमी, चंपानगर (पूर्णिया)
               </div>
             </div>
           </div>
@@ -634,29 +637,29 @@ export default function ScholarshipPage() {
         {/* ═══════════════════════════════════════════════
             SCHOLARSHIP & MERIT BENEFITS TABLE
         ═══════════════════════════════════════════════ */}
-        <section className="bg-white border border-gray-200 rounded shadow-sm overflow-hidden">
-          <div className="bg-[#0f2a5c] text-white px-5 py-2.5 text-sm font-bold uppercase tracking-wider">
-            छात्रवृत्ति एवं सम्मान विवरण — Scholarship &amp; Benefits
+        <section className="bg-white border border-[#ddd9ce] rounded-md overflow-hidden">
+          <div className="bg-[#0b1f44] text-white px-5 py-2.5 text-[11px] sm:text-xs font-bold uppercase tracking-[0.14em] border-b-2 border-[#c98e17]">
+            छात्रवृत्ति एवं सम्मान विवरण · Scholarship &amp; Benefits
           </div>
-          <div className="p-4 sm:p-5">
-            <p className="text-xs text-gray-500 mb-3 italic">
+          <div className="p-4 sm:p-6">
+            <p className="text-[11px] sm:text-xs text-slate-500 mb-3.5">
               * अंतिम छात्रवृत्ति प्रतिशत व विशेष सम्मान की घोषणा परीक्षा परिणाम ({config.result_date || '6 जनवरी 2027'}) एवं सम्मान समारोह में रैंक व योग्यता के आधार पर की जाएगी।
             </p>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
+            <div className="overflow-x-auto border border-[#ddd9ce] rounded-sm">
+              <table className="w-full text-xs sm:text-sm border-collapse">
                 <thead>
-                  <tr className="bg-[#f5a623]/15 text-[#0f2a5c]">
-                    <th className="border border-gray-300 px-3 py-2.5 text-left font-bold w-44">श्रेणी (Category)</th>
-                    <th className="border border-gray-300 px-3 py-2.5 text-left font-bold">छात्रवृत्ति (Scholarship)</th>
-                    <th className="border border-gray-300 px-3 py-2.5 text-left font-bold">विशेष लाभ व सम्मान</th>
+                  <tr className="bg-[#f5f3ee] text-[#0b1f44] border-b border-[#ddd9ce]">
+                    <th className="px-3.5 py-2.5 text-left font-bold w-44 border-r border-[#e6e3da]">श्रेणी (Category)</th>
+                    <th className="px-3.5 py-2.5 text-left font-bold border-r border-[#e6e3da]">छात्रवृत्ति (Scholarship)</th>
+                    <th className="px-3.5 py-2.5 text-left font-bold">विशेष लाभ व सम्मान</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr className="bg-amber-50/70">
-                    <td className="border border-gray-300 px-3 py-3 font-bold text-amber-900">
+                <tbody className="divide-y divide-[#e6e3da]">
+                  <tr className="bg-[#fcfaf4]">
+                    <td className="px-3.5 py-3 font-bold text-[#0b1f44] border-r border-[#e6e3da]">
                       प्रत्येक कक्षा के Top 10
                     </td>
-                    <td className="border border-gray-300 px-3 py-3 font-bold text-green-700">
+                    <td className="px-3.5 py-3 font-bold text-emerald-700 border-r border-[#e6e3da]">
                       Up to 100% तक Scholarship
                     </td>
                     <td className="border border-gray-300 px-3 py-3 text-gray-700">
@@ -1554,12 +1557,14 @@ export default function ScholarshipPage() {
       </div>
 
       {/* Sticky Mobile Bottom Quick Bar */}
-      <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-white border-t-2 border-[#0f2a5c] shadow-[0_-4px_16px_rgba(0,0,0,0.12)] px-2 py-2 grid grid-cols-3 gap-1.5">
+      <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-white/95 backdrop-blur border-t border-[#ddd9ce] shadow-[0_-2px_12px_rgba(11,31,68,0.08)] px-3 py-2 grid grid-cols-3 gap-2">
         <button
           type="button"
           onClick={() => jumpToPortal('register')}
-          className={`py-2 rounded-lg text-[11px] font-extrabold ${
-            activeTab === 'register' ? 'bg-[#f5a623] text-[#0f2a5c]' : 'bg-amber-50 text-[#0f2a5c] border border-amber-300'
+          className={`py-2.5 rounded-md text-[11px] font-bold transition-colors ${
+            activeTab === 'register'
+              ? 'bg-[#0b1f44] text-white'
+              : 'bg-[#f5f3ee] text-[#0b1f44] border border-[#ddd9ce]'
           }`}
         >
           फ्री रजिस्टर
@@ -1567,8 +1572,10 @@ export default function ScholarshipPage() {
         <button
           type="button"
           onClick={() => jumpToPortal('admit')}
-          className={`py-2 rounded-lg text-[11px] font-bold ${
-            activeTab === 'admit' ? 'bg-[#0f2a5c] text-white' : 'bg-slate-100 text-[#0f2a5c]'
+          className={`py-2.5 rounded-md text-[11px] font-bold transition-colors ${
+            activeTab === 'admit'
+              ? 'bg-[#0b1f44] text-white'
+              : 'bg-[#f5f3ee] text-[#0b1f44] border border-[#ddd9ce]'
           }`}
         >
           एडमिट कार्ड
@@ -1576,8 +1583,10 @@ export default function ScholarshipPage() {
         <button
           type="button"
           onClick={() => jumpToPortal('result')}
-          className={`py-2 rounded-lg text-[11px] font-bold ${
-            activeTab === 'result' ? 'bg-[#0f2a5c] text-white' : 'bg-slate-100 text-[#0f2a5c]'
+          className={`py-2.5 rounded-md text-[11px] font-bold transition-colors ${
+            activeTab === 'result'
+              ? 'bg-[#0b1f44] text-white'
+              : 'bg-[#f5f3ee] text-[#0b1f44] border border-[#ddd9ce]'
           }`}
         >
           रिजल्ट देखें
