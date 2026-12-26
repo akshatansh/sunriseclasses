@@ -292,6 +292,13 @@ export default function AdminSTSE() {
       setQuickFeedback({ type: 'err', msg: `${quickMatch.roll_number} Rejected है — अंक सेव नहीं हो सकते।` });
       return;
     }
+    if (quickMatch.attendance_status !== 'present') {
+      setQuickFeedback({
+        type: 'err',
+        msg: `${quickMatch.roll_number} अभी PRESENT नहीं है! पहले QR Scan या टेबल से Present मार्क करें, तभी रिजल्ट सेव होगा।`,
+      });
+      return;
+    }
 
     setQuickSaving(true);
     let ok = false;
@@ -1083,7 +1090,14 @@ export default function AdminSTSE() {
                         : 'bg-blue-50 border-blue-200 text-[#0f2a5c]'
                     }`}
                   >
-                    <div className="font-extrabold truncate">{quickMatch.student_name}</div>
+                    <div className="font-extrabold truncate flex items-center gap-1.5">
+                      <span>{quickMatch.student_name}</span>
+                      {quickMatch.attendance_status === 'present' ? (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-green-100 text-green-800 shrink-0">✓ Present</span>
+                      ) : (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 shrink-0">⚠ Not Present</span>
+                      )}
+                    </div>
                     <div className="text-[10px] text-slate-600 truncate">
                       {quickMatch.roll_number} • {(quickMatch.class_target || '10th').split(' (')[0]}
                       {typeof quickMatch.marks_obtained === 'number' ? ` • अभी: ${quickMatch.marks_obtained}/50` : ''}

@@ -587,30 +587,58 @@ export async function bulkImportSTSEMarks(
       patch.scholarship_percentage = row.scholarship_percentage;
     }
 
-    const { data, error } = await supabase
+    const { data: existingRows, error: fetchErr } = await supabase
+      .from('stse_registrations')
+      .select('id, status, attendance_status')
+      .ilike('roll_number', roll)
+      .limit(1);
+
+    if (fetchErr) {
+      errors.push(`${roll}: ${fetchErr.message}`);
+      continue;
+    }
+    if (!existingRows || existingRows.length === 0) {
+      notFound.push(roll);
+      continue;
+    }
+    const existing = existingRows[0];
+    if (existing.status === 'rejected') {
+      errors.push(`${roll}: Rejected (skipped)`);
+      continue;
+    }
+    if (existing.attendance_status !== 'present') {
+      errors.push(`${roll}: Not marked PRESENT (skipped)`);
+      continue;
+    }
+
+    const { error } = await supabase
       .from('stse_registrations')
       .update(patch)
-      .ilike('roll_number', roll)
-      .select('id');
+      .eq('id', existing.id);
 
     if (error) {
       errors.push(`${roll}: ${error.message}`);
-    } else if (!data || data.length === 0) {
-      notFound.push(roll);
     } else {
-      updated += data.length;
+      updated += 1;
     }
   }
 
   return { updated, notFound, errors };
 }
 
-// Compute CLASS-WISE ranks from marks_obtained (excludes rejected students)
+// Compute CLASS-WISE ranks from marks_obtained (only PRESENT & non-rejected students)
 export async function recalculateSTSERanks(registrations: STSERegistration[]): Promise<{ updated: number; error?: string }> {
   try {
     const groups = new Map<string, STSERegistration[]>();
     for (const r of registrations) {
-      if (!r.id || r.status === 'rejected' || typeof r.marks_obtained !== 'number') continue;
+      if (
+        !r.id ||
+        r.status === 'rejected' ||
+        r.attendance_status !== 'present' ||
+        typeof r.marks_obtained !== 'number'
+      ) {
+        continue;
+      }
       const clsKey = (r.class_target || 'Class 10th').trim();
       const list = groups.get(clsKey) || [];
       list.push(r);

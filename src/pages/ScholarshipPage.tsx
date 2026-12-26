@@ -424,40 +424,40 @@ export default function ScholarshipPage() {
       />
 
       {/* ═══════════════════════════════════════════════
-          INSTITUTIONAL HEADER
+          INSTITUTIONAL HEADER (Mobile-first)
       ═══════════════════════════════════════════════ */}
       <header className="bg-[#0f2a5c] text-white">
-        <div className="max-w-5xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-center gap-4">
-          <div className="flex items-center gap-4 flex-1">
+        <div className="max-w-5xl mx-auto px-3 sm:px-4 py-3.5 sm:py-5 flex flex-col sm:flex-row items-center gap-2.5 sm:gap-4">
+          <div className="flex items-center gap-3 flex-1 w-full sm:w-auto justify-center sm:justify-start">
             <img
               src="/sunrise-logo.png"
               alt="Sunrise Classes Logo"
-              className="w-16 h-16 object-contain rounded bg-white p-1 shrink-0"
+              className="w-12 h-12 sm:w-16 sm:h-16 object-contain rounded bg-white p-1 shrink-0"
               onError={(e) => {
                 (e.target as HTMLImageElement).style.display = 'none';
               }}
             />
-            <div>
-              <div className="text-[11px] font-semibold tracking-widest uppercase text-[#f5a623] mb-0.5">
+            <div className="min-w-0">
+              <div className="text-[10px] sm:text-[11px] font-semibold tracking-widest uppercase text-[#f5a623]">
                 Sunrise Classes &amp; Academy
               </div>
-              <div className="text-xl sm:text-2xl font-bold leading-tight text-white">
+              <div className="text-lg sm:text-2xl font-bold leading-tight text-white truncate">
                 सनराइज क्लासेज एवं अकादमी
               </div>
-              <div className="text-xs text-blue-200 mt-0.5">
-                Main Market, Champanagar, Purnia — Bihar — 854201
+              <div className="text-[11px] sm:text-xs text-blue-200 mt-0.5">
+                Main Market, Champanagar, Purnia — 854201
               </div>
             </div>
           </div>
-          <div className="text-right shrink-0">
+          <div className="w-full sm:w-auto flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 border-t border-white/10 sm:border-0 pt-2 sm:pt-0">
             <a
               href="tel:9973152070"
-              className="flex items-center gap-2 text-[#f5a623] font-bold text-base hover:underline justify-end"
+              className="flex items-center gap-1.5 text-[#0f2a5c] bg-[#f5a623] sm:bg-transparent sm:text-[#f5a623] px-3 py-1 sm:p-0 rounded-full font-bold text-xs sm:text-base hover:underline"
             >
-              <Phone className="w-4 h-4" />
+              <Phone className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               +91 99731 52070
             </a>
-            <div className="text-xs text-blue-200 mt-0.5">सोम–शनि: सुबह 7 से शाम 7 बजे</div>
+            <div className="text-[10px] sm:text-xs text-blue-200">सोम–शनि: 7 AM – 7 PM</div>
           </div>
         </div>
         <div className="h-1 bg-[#f5a623]" />
@@ -467,85 +467,97 @@ export default function ScholarshipPage() {
           HERO / OFFICIAL NOTIFICATION BANNER
       ═══════════════════════════════════════════════ */}
       <section className="bg-white border-b-4 border-[#0f2a5c]">
-        <div className="max-w-5xl mx-auto px-4 py-8 sm:py-10">
+        <div className="max-w-5xl mx-auto px-3.5 sm:px-4 py-6 sm:py-10">
           <div className="text-center">
-            <div className="inline-block border border-[#0f2a5c] text-[#0f2a5c] text-xs font-bold uppercase tracking-widest px-4 py-1 mb-4">
-              आधिकारिक सूचना | Class 8th, 9th &amp; 10th
+            <div className="inline-block border border-[#0f2a5c] text-[#0f2a5c] text-[10px] sm:text-xs font-bold uppercase tracking-wider px-3 py-1 mb-3 rounded-sm">
+              STSE 2028 | कक्षा 8वीं, 9वीं और 10वीं
             </div>
-            <h1 className="text-2xl sm:text-4xl font-extrabold text-[#0f2a5c] leading-snug mb-1">
+            <h1 className="text-xl sm:text-4xl font-extrabold text-[#0f2a5c] leading-snug mb-1">
               सनराइज प्रतिभा खोज एवं छात्रवृत्ति परीक्षा
             </h1>
-            <div className="text-base sm:text-xl font-semibold text-[#f5a623] tracking-wide mb-4">
-              STSE 2028 — Sunrise Talent Search Examination
+            <div className="text-xs sm:text-xl font-bold text-[#d48806] tracking-wide mb-3">
+              Sunrise Talent Search Examination 2028
             </div>
-            <p className="max-w-2xl mx-auto text-sm sm:text-base text-gray-600 leading-relaxed">
-              चंपानगर एवं आसपास के 8 KM क्षेत्र के <strong>कक्षा 8वीं, 9वीं और 10वीं</strong> के छात्र-छात्राओं के लिए
-              <strong> 100% निःशुल्क</strong> ऑफलाइन OMR प्रतिभा खोज परीक्षा।
-              हर कक्षा में <strong>Top 10 छात्रों को Up to 100% तक Scholarship</strong> — साथ ही हर छात्र को
-              ऑनलाइन स्कोरकार्ड और अपनी विषयवार रैंक!
+
+            {/* Mobile-friendly quick highlight pills */}
+            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mb-3.5">
+              <span className="px-2.5 py-1 rounded-full bg-green-50 border border-green-300 text-green-800 text-[11px] sm:text-xs font-bold">
+                ✓ 100% फ्री परीक्षा
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900 text-[11px] sm:text-xs font-bold">
+                ★ Top 10: Up to 100% Scholarship
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#0f2a5c] text-[11px] sm:text-xs font-bold">
+                ऑफलाइन OMR टेस्ट
+              </span>
+            </div>
+
+            <p className="max-w-2xl mx-auto text-xs sm:text-base text-gray-600 leading-relaxed">
+              चंपानगर एवं आसपास के 8 KM क्षेत्र के छात्रों के लिए बिल्कुल निःशुल्क परीक्षा।
+              हर कक्षा के <strong>Top 10 छात्रों को Up to 100% तक Scholarship</strong> और घर बैठे ऑनलाइन स्कोरकार्ड!
             </p>
 
             {/* Quick CTA Buttons */}
-            <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <div className="mt-5 sm:mt-7 grid grid-cols-2 sm:flex sm:flex-row items-center justify-center gap-2.5 sm:gap-3">
               <button
                 onClick={() => jumpToPortal('register')}
-                className="w-full sm:w-auto px-7 py-3 bg-[#f5a623] text-[#0f2a5c] font-bold rounded text-sm hover:bg-amber-400 transition-colors shadow"
+                className="col-span-2 sm:w-auto px-7 py-3 bg-[#f5a623] text-[#0f2a5c] font-extrabold rounded-lg sm:rounded text-sm hover:bg-amber-400 transition-colors shadow"
               >
-                ➤ निःशुल्क रजिस्ट्रेशन करें
+                ➤ अभी निःशुल्क फॉर्म भरें
               </button>
               <button
                 onClick={() => jumpToPortal('admit')}
-                className="w-full sm:w-auto px-6 py-3 bg-white border-2 border-[#0f2a5c] text-[#0f2a5c] font-bold rounded text-sm hover:bg-blue-50 transition-colors"
+                className="w-full sm:w-auto px-4 sm:px-6 py-2.5 sm:py-3 bg-white border-2 border-[#0f2a5c] text-[#0f2a5c] font-bold rounded-lg sm:rounded text-xs sm:text-sm hover:bg-blue-50 transition-colors"
               >
                 ↓ एडमिट कार्ड
               </button>
               <button
                 onClick={() => jumpToPortal('result')}
-                className="w-full sm:w-auto px-6 py-3 bg-[#0f2a5c] text-white font-bold rounded text-sm hover:bg-[#1a3a7a] transition-colors"
+                className="w-full sm:w-auto px-4 sm:px-6 py-2.5 sm:py-3 bg-[#0f2a5c] text-white font-bold rounded-lg sm:rounded text-xs sm:text-sm hover:bg-[#1a3a7a] transition-colors"
               >
-                रिजल्ट देखें (6 Jan)
+                रिजल्ट देखें
               </button>
             </div>
-            <p className="text-[11px] text-gray-500 mt-3">
-              * सीमित सीटें — शिफ्ट आवंटन पहले आओ, पहले पाओ के आधार पर। फॉर्म भरने में 1 मिनट से भी कम समय लगता है।
+            <p className="text-[11px] text-gray-500 mt-2.5">
+              * फॉर्म भरने में सिर्फ़ 1 मिनट लगता है।
             </p>
           </div>
         </div>
       </section>
 
-      <div className="max-w-5xl mx-auto px-4 py-8 space-y-8">
+      <div className="max-w-5xl mx-auto px-3 sm:px-4 py-5 sm:py-8 space-y-6 sm:space-y-8">
 
         {/* ═══════════════════════════════════════════════
-            OFFICIAL 4-STEP EXAM TIMELINE (NTA / Allen Style)
+            OFFICIAL 4-STEP EXAM TIMELINE (2x2 on Mobile)
         ═══════════════════════════════════════════════ */}
         <section className="bg-white border border-gray-200 rounded shadow-sm overflow-hidden">
-          <div className="bg-[#0f2a5c] text-white px-5 py-2.5 text-sm font-bold uppercase tracking-wider flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#f5a623]" />
-            परीक्षा कार्यक्रम — Official Exam Schedule
+          <div className="bg-[#0f2a5c] text-white px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-[#f5a623] shrink-0" />
+            परीक्षा कार्यक्रम — Exam Schedule
           </div>
-          <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="p-3 sm:p-5 grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
             {timelineSteps.map((item) => (
               <div
                 key={item.step}
-                className={`rounded border p-3.5 relative ${
+                className={`rounded border p-2.5 sm:p-3.5 relative ${
                   item.status === 'active'
                     ? 'border-[#0f2a5c] bg-blue-50/70'
                     : 'border-gray-200 bg-gray-50/70'
                 }`}
               >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-gray-500">
                     {item.step}
                   </span>
                   {item.status === 'active' && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-green-600 text-white">
+                    <span className="text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded bg-green-600 text-white">
                       LIVE
                     </span>
                   )}
                 </div>
-                <div className="text-sm font-bold text-[#0f2a5c]">{item.title}</div>
-                <div className="text-xs font-bold text-amber-700 mt-0.5">{item.date}</div>
-                <div className="text-[11px] text-gray-600 mt-1">{item.desc}</div>
+                <div className="text-xs sm:text-sm font-bold text-[#0f2a5c] leading-snug">{item.title}</div>
+                <div className="text-[11px] sm:text-xs font-bold text-amber-700 mt-0.5">{item.date}</div>
+                <div className="text-[10px] sm:text-[11px] text-gray-600 mt-1 leading-snug hidden sm:block">{item.desc}</div>
               </div>
             ))}
           </div>
@@ -760,22 +772,22 @@ export default function ScholarshipPage() {
             3-TAB PORTAL: REGISTER | ADMIT CARD | RESULT
         ═══════════════════════════════════════════════ */}
         <section className="bg-white border border-gray-200 rounded shadow-sm overflow-hidden" id="register-section">
-          <div className="flex border-b border-gray-200">
+          <div className="grid grid-cols-3 border-b border-gray-200">
             <button
               onClick={() => { setActiveTab('register'); setSearchError(''); }}
-              className={`flex-1 py-3 px-2 text-xs sm:text-sm font-bold tracking-wide transition-colors ${
+              className={`py-3 px-1.5 sm:px-2 text-[11px] sm:text-sm font-bold whitespace-nowrap transition-colors ${
                 activeTab === 'register'
-                  ? 'bg-[#0f2a5c] text-white'
+                  ? 'bg-[#0f2a5c] text-white border-b-2 border-[#f5a623]'
                   : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
               }`}
             >
-              1. पंजीकरण (Register)
+              1. रजिस्टर
             </button>
             <button
               onClick={() => { setActiveTab('admit'); setSearchError(''); setSearchResults([]); }}
-              className={`flex-1 py-3 px-2 text-xs sm:text-sm font-bold tracking-wide transition-colors ${
+              className={`py-3 px-1.5 sm:px-2 text-[11px] sm:text-sm font-bold whitespace-nowrap transition-colors ${
                 activeTab === 'admit'
-                  ? 'bg-[#0f2a5c] text-white'
+                  ? 'bg-[#0f2a5c] text-white border-b-2 border-[#f5a623]'
                   : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
               }`}
             >
@@ -783,17 +795,17 @@ export default function ScholarshipPage() {
             </button>
             <button
               onClick={() => { setActiveTab('result'); setSearchError(''); setSearchResults([]); }}
-              className={`flex-1 py-3 px-2 text-xs sm:text-sm font-bold tracking-wide transition-colors ${
+              className={`py-3 px-1.5 sm:px-2 text-[11px] sm:text-sm font-bold whitespace-nowrap transition-colors ${
                 activeTab === 'result'
-                  ? 'bg-[#0f2a5c] text-white'
+                  ? 'bg-[#0f2a5c] text-white border-b-2 border-[#f5a623]'
                   : 'bg-gray-50 text-gray-600 hover:bg-gray-100'
               }`}
             >
-              3. रिजल्ट देखें
+              3. रिजल्ट
             </button>
           </div>
 
-          <div className="p-5 sm:p-7">
+          <div className="p-4 sm:p-7">
             {/* ─── TAB 1: REGISTRATION ─── */}
             {activeTab === 'register' && (
               <>
@@ -1405,6 +1417,22 @@ export default function ScholarshipPage() {
                           </div>
                         );
                       }
+                      if (res.attendance_status !== 'present') {
+                        return (
+                          <div className="mt-5 border-2 border-amber-300 rounded-xl bg-amber-50 p-4 text-xs text-amber-950 space-y-1">
+                            <div className="font-bold text-sm text-amber-900">
+                              {res.student_name} ({res.roll_number}) — अनुपस्थित / Absent
+                            </div>
+                            <p>
+                              इस रोल नंबर की परीक्षा उपस्थिति (Attendance) <strong>Present</strong> दर्ज नहीं है।
+                              केवल परीक्षा में उपस्थित (Present) छात्रों का ही रिजल्ट एवं स्कोरकार्ड जारी किया जाता है।
+                            </p>
+                            <p className="text-amber-800 pt-1">
+                              यदि आप परीक्षा में शामिल हुए थे, तो तुरंत कॉल करें: <strong>+91 99731 52070</strong>
+                            </p>
+                          </div>
+                        );
+                      }
                       const hasMarks = typeof res.marks_obtained === 'number';
                       const pct = hasMarks ? ((res.marks_obtained! / 50) * 100).toFixed(1) : null;
                       const isTop10 = Boolean(res.rank && res.rank <= 10);
@@ -1515,9 +1543,40 @@ export default function ScholarshipPage() {
           </div>
         </section>
 
-        <div className="text-center text-xs text-gray-400 pb-4">
+        <div className="text-center text-xs text-gray-400 pb-20 sm:pb-4">
           © Sunrise Classes &amp; Academy, Champanagar, Purnia, Bihar — STSE 2028
         </div>
+      </div>
+
+      {/* Sticky Mobile Bottom Quick Bar */}
+      <div className="fixed bottom-0 inset-x-0 z-40 sm:hidden bg-white border-t-2 border-[#0f2a5c] shadow-[0_-4px_16px_rgba(0,0,0,0.12)] px-2 py-2 grid grid-cols-3 gap-1.5">
+        <button
+          type="button"
+          onClick={() => jumpToPortal('register')}
+          className={`py-2 rounded-lg text-[11px] font-extrabold ${
+            activeTab === 'register' ? 'bg-[#f5a623] text-[#0f2a5c]' : 'bg-amber-50 text-[#0f2a5c] border border-amber-300'
+          }`}
+        >
+          फ्री रजिस्टर
+        </button>
+        <button
+          type="button"
+          onClick={() => jumpToPortal('admit')}
+          className={`py-2 rounded-lg text-[11px] font-bold ${
+            activeTab === 'admit' ? 'bg-[#0f2a5c] text-white' : 'bg-slate-100 text-[#0f2a5c]'
+          }`}
+        >
+          एडमिट कार्ड
+        </button>
+        <button
+          type="button"
+          onClick={() => jumpToPortal('result')}
+          className={`py-2 rounded-lg text-[11px] font-bold ${
+            activeTab === 'result' ? 'bg-[#0f2a5c] text-white' : 'bg-slate-100 text-[#0f2a5c]'
+          }`}
+        >
+          रिजल्ट देखें
+        </button>
       </div>
     </div>
   );
