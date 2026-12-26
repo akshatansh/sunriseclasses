@@ -109,7 +109,7 @@ export default function ScholarshipPage() {
     result_date: '6 जनवरी 2027',
     admit_card_released: false,
     results_released: false,
-    venue: 'Sunrise Classes & Academy Campus, Main Market, Champanagar, Purnia (Bihar)',
+    venue: 'Sunrise Classes & Academy, Champanagar, Nikhar Gramin Vikash Sansthan Building, Purnia (Bihar) - 854201',
     shifts: ['Shift 1: 09:30 AM - 10:30 AM', 'Shift 2: 11:30 AM - 12:30 PM'],
   });
 
@@ -450,7 +450,7 @@ export default function ScholarshipPage() {
                 सनराइज क्लासेज एवं अकादमी
               </div>
               <div className="text-[11px] sm:text-xs text-blue-200 mt-0.5">
-                Main Market, Champanagar, Purnia — 854201
+                Nikhar Gramin Vikash Sansthan Building, Champanagar, Purnia — 854201
               </div>
             </div>
           </div>
@@ -1544,7 +1544,7 @@ export default function ScholarshipPage() {
           </div>
           <div className="flex items-center gap-2 text-sm">
             <MapPin className="w-4 h-4 text-[#f5a623] shrink-0" />
-            <span className="text-blue-200">सनराइज कैंपस, मेन मार्केट, चंपानगर, पूर्णिया - 854201</span>
+            <span className="text-blue-200">Sunrise Classes &amp; Academy, Champanagar, Nikhar Gramin Vikash Sansthan Building, Purnia - 854201</span>
           </div>
         </section>
 

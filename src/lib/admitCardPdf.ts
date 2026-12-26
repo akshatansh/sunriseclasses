@@ -246,7 +246,7 @@ function drawInstitutionalHeader(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(200, 215, 240);
-  doc.text('Main Market, Champanagar, Purnia (Bihar) - 854201  |  Helpline: +91 99731 52070', textX, 28, { align: 'center' });
+  doc.text('Nikhar Gramin Vikash Sansthan Building, Champanagar, Purnia - 854201  |  +91 99731 52070', textX, 28, { align: 'center' });
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
@@ -436,7 +436,7 @@ export async function generateAdmitCardPDF(
   const cleanExamDate = cleanForPdf(reg.exam_date || config?.exam_date || '3 January 2027 (Sunday)');
   const cleanResultDate = cleanForPdf(config?.result_date || '6 January 2027');
   const shift = cleanForPdf(reg.shift_preference) || 'Shift 1: 09:30 AM - 10:30 AM';
-  const venue = cleanForPdf(config?.venue) || 'Sunrise Classes & Academy, Main Market, Champanagar, Purnia (Bihar)';
+  const venue = cleanForPdf(config?.venue) || 'Sunrise Classes & Academy, Champanagar, Nikhar Gramin Vikash Sansthan Building, Purnia - 854201';
 
   const examDetails = [
     ['Exam Date', cleanExamDate, 'Exam Mode', 'Offline (OMR Sheet)'],
@@ -767,7 +767,7 @@ export async function generateResultCardPDF(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   [
-    'Bring this Scorecard & Admit Card to Sunrise Classes & Academy, Main Market, Champanagar',
+    'Bring this Scorecard & Admit Card to Sunrise Classes & Academy, Nikhar Gramin Vikash Sansthan Building, Champanagar',
     'for scholarship verification and admission counselling. Helpline: +91 99731 52070',
   ].forEach((line, i) => {
     doc.text(line, pageW / 2, noteY + i * 5, { align: 'center' });
@@ -848,7 +848,7 @@ export async function generateMeritCertificatePDF(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.setTextColor(90, 95, 110);
-  doc.text('Main Market, Champanagar, Purnia (Bihar) - 854201  |  +91 99731 52070', pageW / 2, 60.5, { align: 'center' });
+  doc.text('Nikhar Gramin Vikash Sansthan Building, Champanagar, Purnia - 854201  |  +91 99731 52070', pageW / 2, 60.5, { align: 'center' });
 
   const isTop10 = Boolean(reg.rank && reg.rank <= 10);
 
@@ -1049,7 +1049,7 @@ export async function generateSTSEPosterPDF(config?: STSEConfig): Promise<void> 
   doc.setTextColor(...WHITE);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
-  doc.text('Venue: Main Market, Champanagar, Purnia (Bihar) - 854201', pageW / 2, pageH - 4.5, { align: 'center' });
+  doc.text('Venue: Nikhar Gramin Vikash Sansthan Building, Champanagar, Purnia (Bihar) - 854201', pageW / 2, pageH - 4.5, { align: 'center' });
 
   doc.save('STSE-2028-Poster-QR.pdf');
 }

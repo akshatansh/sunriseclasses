@@ -75,7 +75,7 @@ export default function AdminSTSE() {
     result_date: '6 जनवरी 2027',
     admit_card_released: false,
     results_released: false,
-    venue: 'Sunrise Classes & Academy, Main Market, Champanagar, Purnia',
+    venue: 'Sunrise Classes & Academy, Champanagar, Nikhar Gramin Vikash Sansthan Building, Purnia (Bihar) - 854201',
     shifts: ['Shift 1: 09:30 AM - 10:30 AM', 'Shift 2: 11:30 AM - 12:30 PM'],
   });
 
