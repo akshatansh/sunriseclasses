@@ -411,6 +411,83 @@ export default function AdminSTSE() {
     }
   };
 
+  // 1-CLICK: Auto Room/Seat Allocate + Release ALL Admit Cards together
+  const handleOneClickReleaseAdmitCards = async () => {
+    if (config.admit_card_released) {
+      return handleTogglePhase('admit_card_released');
+    }
+    const activeCount = registrations.filter((r) => r.status !== 'rejected').length;
+    if (activeCount === 0) {
+      alert('अभी कोई Active छात्र नहीं है।');
+      return;
+    }
+    const okConfirm = window.confirm(
+      `1-Click Admit Card Release:\n\n` +
+      `• ${activeCount} Active छात्रों को अपने-आप Room & Seat नंबर मिल जाएंगे (30/Room)\n` +
+      `• सभी के Admit Cards एक साथ LIVE हो जाएंगे\n\n` +
+      `क्या आगे बढ़ें?`
+    );
+    if (!okConfirm) return;
+
+    setTogglingPhase(true);
+    const roomRes = await autoAllocateRoomsAndSeats(registrations, 30);
+    if (roomRes.error) {
+      setTogglingPhase(false);
+      alert('Room/Seat देने में दिक्कत आई: ' + roomRes.error);
+      return;
+    }
+    const ok = await updateSTSEConfig({ admit_card_released: true });
+    setTogglingPhase(false);
+    if (ok) {
+      setConfig((prev) => ({ ...prev, admit_card_released: true }));
+      setConfigForm((prev) => ({ ...prev, admit_card_released: true }));
+      await fetchData();
+      alert(`Done! ${roomRes.updated} छात्रों को ${roomRes.rooms} कमरों में Room/Seat मिल गए और सभी Admit Cards एक साथ LIVE हो गए!`);
+    } else {
+      alert('Admit Card LIVE करने में समस्या आई।');
+    }
+  };
+
+  // 1-CLICK: Calculate Class-wise Ranks (Present only) + Publish ALL Results together
+  const handleOneClickPublishResults = async () => {
+    if (config.results_released) {
+      return handleTogglePhase('results_released');
+    }
+    const readyList = registrations.filter(
+      (r) => r.status !== 'rejected' && r.attendance_status === 'present' && typeof r.marks_obtained === 'number'
+    );
+    if (readyList.length === 0) {
+      alert('अभी किसी भी Present छात्र के नंबर सेव नहीं हुए हैं। पहले Quick Marks Entry या Upload CSV से सभी के नंबर सेव करें, फिर यहाँ 1-Click Publish करें।');
+      return;
+    }
+    const okConfirm = window.confirm(
+      `1-Click Result Publish:\n\n` +
+      `• ${readyList.length} Present छात्रों के नंबर Draft में तैयार हैं\n` +
+      `• सभी की Class-wise Rank अपने-आप निकल जाएगी\n` +
+      `• सभी Results एक साथ LIVE हो जाएंगे\n\n` +
+      `क्या सभी Results अभी Publish करें?`
+    );
+    if (!okConfirm) return;
+
+    setTogglingPhase(true);
+    const rankRes = await recalculateSTSERanks(registrations);
+    if (rankRes.error) {
+      setTogglingPhase(false);
+      alert('Rank निकालने में दिक्कत आई: ' + rankRes.error);
+      return;
+    }
+    const ok = await updateSTSEConfig({ results_released: true });
+    setTogglingPhase(false);
+    if (ok) {
+      setConfig((prev) => ({ ...prev, results_released: true }));
+      setConfigForm((prev) => ({ ...prev, results_released: true }));
+      await fetchData();
+      alert(`Done! ${rankRes.updated} Present छात्रों की Class-wise Rank बन गई और सभी Results एक साथ LIVE हो गए!`);
+    } else {
+      alert('Result Publish करने में समस्या आई।');
+    }
+  };
+
   const handleRejectToggle = async (r: STSERegistration) => {
     if (!r.id) return;
     if (r.status === 'rejected') {
@@ -840,73 +917,83 @@ export default function AdminSTSE() {
         </div>
       </div>
 
-      {/* PHASE RELEASE CONTROLS */}
+      {/* 1-CLICK PHASE RELEASE CONTROLS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div
-          className={`rounded-xl p-4 border-2 flex items-center justify-between gap-3 ${
+          className={`rounded-xl p-4 border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
             config.admit_card_released ? 'bg-green-50 border-green-400' : 'bg-amber-50 border-amber-300'
           }`}
         >
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Admit Card Release ({config.admit_card_date || '1 जनवरी 2027'})
+              1-Click Admit Card ({config.admit_card_date || '1 जनवरी 2027'})
             </div>
             <div className="text-sm font-extrabold text-slate-900 mt-0.5 flex items-center gap-1.5">
               {config.admit_card_released ? (
                 <>
-                  <Unlock className="w-4 h-4 text-green-700" />
-                  <span className="text-green-800">LIVE — छात्र डाउनलोड कर सकते हैं</span>
+                  <Unlock className="w-4 h-4 text-green-700 shrink-0" />
+                  <span className="text-green-800">LIVE — सभी छात्र डाउनलोड कर सकते हैं</span>
                 </>
               ) : (
                 <>
-                  <Lock className="w-4 h-4 text-amber-700" />
-                  <span className="text-amber-900">LOCKED — अभी रिलीज़ नहीं हुआ</span>
+                  <Lock className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span className="text-amber-900">LOCKED — {totalActive} छात्रों के तैयार</span>
                 </>
               )}
             </div>
+            {!config.admit_card_released && (
+              <div className="text-[11px] text-amber-800 mt-0.5">
+                एक क्लिक में Auto Room/Seat + सभी Admit Card LIVE
+              </div>
+            )}
           </div>
           <button
             disabled={togglingPhase}
-            onClick={() => handleTogglePhase('admit_card_released')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold text-white shrink-0 ${
+            onClick={handleOneClickReleaseAdmitCards}
+            className={`px-4 py-2.5 rounded-lg text-xs font-extrabold text-white shrink-0 shadow ${
               config.admit_card_released ? 'bg-amber-600 hover:bg-amber-700' : 'bg-green-700 hover:bg-green-800'
             }`}
           >
-            {config.admit_card_released ? 'लॉक करें' : 'LIVE करें'}
+            {togglingPhase ? 'प्रोसेस...' : config.admit_card_released ? 'लॉक करें' : '1-Click ALL Release'}
           </button>
         </div>
 
         <div
-          className={`rounded-xl p-4 border-2 flex items-center justify-between gap-3 ${
+          className={`rounded-xl p-4 border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
             config.results_released ? 'bg-green-50 border-green-400' : 'bg-slate-50 border-slate-300'
           }`}
         >
           <div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Online Result Release ({config.result_date || '6 जनवरी 2027'})
+              1-Click Result Publish ({config.result_date || '6 जनवरी 2027'})
             </div>
             <div className="text-sm font-extrabold text-slate-900 mt-0.5 flex items-center gap-1.5">
               {config.results_released ? (
                 <>
-                  <Unlock className="w-4 h-4 text-green-700" />
-                  <span className="text-green-800">LIVE — रिजल्ट ऑनलाइन दिख रहा है</span>
+                  <Unlock className="w-4 h-4 text-green-700 shrink-0" />
+                  <span className="text-green-800">LIVE — सभी रिजल्ट ऑनलाइन दिख रहे हैं</span>
                 </>
               ) : (
                 <>
-                  <Lock className="w-4 h-4 text-slate-600" />
-                  <span className="text-slate-700">LOCKED — अभी घोषित नहीं हुआ</span>
+                  <Lock className="w-4 h-4 text-slate-600 shrink-0" />
+                  <span className="text-slate-800">DRAFT — {evaluatedCount} / {presentCount} Present के नंबर सेव</span>
                 </>
               )}
             </div>
+            {!config.results_released && (
+              <div className="text-[11px] text-slate-600 mt-0.5">
+                पहले नंबर सेव करें, फिर एक क्लिक में Rank + Publish!
+              </div>
+            )}
           </div>
           <button
             disabled={togglingPhase}
-            onClick={() => handleTogglePhase('results_released')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold text-white shrink-0 ${
+            onClick={handleOneClickPublishResults}
+            className={`px-4 py-2.5 rounded-lg text-xs font-extrabold text-white shrink-0 shadow ${
               config.results_released ? 'bg-amber-600 hover:bg-amber-700' : 'bg-[#0f2a5c] hover:bg-[#1a3a7a]'
             }`}
           >
-            {config.results_released ? 'लॉक करें' : 'रिजल्ट LIVE करें'}
+            {togglingPhase ? 'प्रोसेस...' : config.results_released ? 'लॉक करें' : '1-Click Publish ALL'}
           </button>
         </div>
       </div>
