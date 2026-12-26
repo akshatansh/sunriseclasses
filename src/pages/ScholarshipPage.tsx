@@ -525,17 +525,6 @@ export default function ScholarshipPage() {
                       ऑनलाइन स्कोरकार्ड (PDF), कक्षा-वार रैंक एवं आधिकारिक सहभागिता प्रमाण-पत्र
                     </td>
                   </tr>
-                  <tr className="bg-blue-50/50">
-                    <td className="border border-gray-300 px-3 py-3 font-bold text-[#0f2a5c]">
-                      अभिभावकों के लिए
-                    </td>
-                    <td className="border border-gray-300 px-3 py-3 text-green-700 font-semibold">
-                      बिल्कुल निःशुल्क
-                    </td>
-                    <td className="border border-gray-300 px-3 py-3 text-gray-700">
-                      परीक्षा के दौरान 15-मिनट का करियर एवं बोर्ड तैयारी मार्गदर्शन सत्र
-                    </td>
-                  </tr>
                 </tbody>
               </table>
             </div>
@@ -1325,44 +1314,18 @@ export default function ScholarshipPage() {
           </div>
         </section>
 
-        {/* ═══════════════════════════════════════════════
-            PARENTS' ORIENTATION NOTE
-        ═══════════════════════════════════════════════ */}
-        <section className="bg-[#0f2a5c] text-white rounded shadow-sm overflow-hidden">
-          <div className="bg-[#f5a623] text-[#0f2a5c] px-5 py-2.5 text-sm font-bold uppercase tracking-wider">
-            अभिभावकों के लिए विशेष सूचना — Notice for Parents
+        {/* Helpdesk & Campus Address */}
+        <section className="bg-[#0f2a5c] text-white rounded shadow-sm p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm">
+            <Phone className="w-4 h-4 text-[#f5a623] shrink-0" />
+            <span className="text-blue-200">किसी भी जानकारी के लिए संपर्क करें:</span>
+            <a href="tel:9973152070" className="font-bold text-white hover:text-[#f5a623] transition-colors">
+              +91 99731 52070
+            </a>
           </div>
-          <div className="p-5 sm:p-7">
-            <p className="text-sm text-blue-100 leading-relaxed mb-5">
-              जब आपके बच्चे परीक्षा दे रहे होंगे, उस समय कोचिंग सभागार में अभिभावकों के लिए एक{' '}
-              <strong className="text-white">निःशुल्क मार्गदर्शन सत्र (Guidance Session)</strong> आयोजित किया जाएगा:
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6 text-sm">
-              {[
-                'Bihar Board मैट्रिक एवं कक्षा 8-9 में बेहतर अंक लाने की रणनीति',
-                'Sunrise में डिजिटल उपस्थिति व साप्ताहिक परीक्षा प्रणाली',
-                'घर बैठे अपने बच्चे की प्रगति कैसे जांचें',
-                'छात्रवृत्ति व नए बैच में प्रवेश से जुड़ी सभी जानकारी',
-              ].map((item, i) => (
-                <div key={i} className="flex items-start gap-2 text-blue-100">
-                  <span className="text-[#f5a623] mt-0.5">▸</span>
-                  <span>{item}</span>
-                </div>
-              ))}
-            </div>
-            <div className="border-t border-white/10 pt-4 flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="flex items-center gap-2 text-sm">
-                <Phone className="w-4 h-4 text-[#f5a623]" />
-                <span className="text-blue-200">किसी भी जानकारी के लिए संपर्क करें:</span>
-                <a href="tel:9973152070" className="font-bold text-white hover:text-[#f5a623] transition-colors">
-                  +91 99731 52070
-                </a>
-              </div>
-              <div className="flex items-center gap-2 text-sm sm:ml-4">
-                <MapPin className="w-4 h-4 text-[#f5a623]" />
-                <span className="text-blue-200">सनराइज कैंपस, मेन मार्केट, चंपानगर, पूर्णिया</span>
-              </div>
-            </div>
+          <div className="flex items-center gap-2 text-sm">
+            <MapPin className="w-4 h-4 text-[#f5a623] shrink-0" />
+            <span className="text-blue-200">सनराइज कैंपस, मेन मार्केट, चंपानगर, पूर्णिया - 854201</span>
           </div>
         </section>
 

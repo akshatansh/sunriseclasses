@@ -498,7 +498,7 @@ export async function generateAdmitCardPDF(
     '2. Bring your own blue or black ballpoint pen for filling the OMR sheet.',
     '3. Mobile phones, calculators, and electronic devices are strictly NOT allowed in the exam hall.',
     '4. Report at the examination center at least 30 minutes before the start of your shift.',
-    '5. Parents / Guardians are welcome to attend the FREE 15-minute Guidance Session during the exam.',
+    "5. Follow the invigilator's instructions inside the examination hall.",
   ];
 
   doc.setFont('helvetica', 'normal');
