@@ -20,6 +20,24 @@ const CLASS_OPTIONS = [
   'Class 10th (Matric 2028)',
 ];
 
+const CLASS_DISPLAY: Record<string, { short: string; sub: string; tab: string }> = {
+  'Class 8th (Batch 2028)': {
+    short: 'Class 8th (नया सत्र)',
+    sub: 'अभी 7वीं में हैं → 8वीं में जाएंगे',
+    tab: '7वीं → 8वीं (Class 8th)',
+  },
+  'Class 9th (Batch 2028)': {
+    short: 'Class 9th (नया सत्र)',
+    sub: 'अभी 8वीं में हैं → 9वीं में जाएंगे',
+    tab: '8वीं → 9वीं (Class 9th)',
+  },
+  'Class 10th (Matric 2028)': {
+    short: 'Class 10th (मैट्रिक 2028)',
+    sub: 'अभी 9वीं में हैं → 10वीं में जाएंगे',
+    tab: '9वीं → 10वीं (Class 10th)',
+  },
+};
+
 const LOCAL_SCHOOLS = [
   'राजकीय उच्च विद्यालय, चंपानगर (Govt High School Champanagar)',
   'उच्च माध्यमिक विद्यालय, श्रीनगर (High School Srinagar)',
@@ -565,13 +583,13 @@ export default function ScholarshipPage() {
                       : 'bg-gray-50 text-gray-700 border-gray-300 hover:bg-gray-100'
                   }`}
                 >
-                  {cls.split(' (')[0]}
+                  {CLASS_DISPLAY[cls]?.tab || cls.split(' (')[0]}
                 </button>
               ))}
             </div>
 
             <p className="text-xs text-gray-600 mb-3">
-              <strong>{syllabusClass.split(' (')[0]}:</strong> {activeSyllabus.basis}। प्रश्न-पत्र हिंदी एवं अंग्रेजी दोनों माध्यम में होगा।
+              <strong>{CLASS_DISPLAY[syllabusClass]?.short || syllabusClass}:</strong> ({CLASS_DISPLAY[syllabusClass]?.sub}) — {activeSyllabus.basis}। प्रश्न-पत्र हिंदी एवं अंग्रेजी दोनों माध्यम में होगा।
             </p>
             <div className="overflow-x-auto mb-4">
               <table className="w-full text-sm border-collapse">
@@ -809,31 +827,40 @@ export default function ScholarshipPage() {
                     )}
 
                     <form onSubmit={handleSubmit} className="space-y-4">
-                      {/* Class Selection (NEW: 8th / 9th / 10th) */}
+                      {/* Class Selection (Clear current → next class labels) */}
                       <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-2">
-                          अपनी कक्षा चुनें (Select Class) <span className="text-red-500">*</span>
+                        <label className="block text-xs font-bold text-gray-700 mb-1">
+                          आप अभी किस कक्षा में हैं / अगली किस कक्षा में जा रहे हैं? <span className="text-red-500">*</span>
                         </label>
+                        <p className="text-[11px] text-gray-500 mb-2">
+                          ध्यान से चुनें — जैसे जो छात्र अभी 9वीं में हैं और अब 10वीं में जाएंगे, वे <strong>"9वीं → 10वीं"</strong> चुनें।
+                        </p>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                          {CLASS_OPTIONS.map((cls) => (
-                            <label
-                              key={cls}
-                              className={`flex items-center gap-2.5 p-3 border rounded cursor-pointer text-sm transition-colors ${
-                                formData.class_target === cls
-                                  ? 'border-[#0f2a5c] bg-blue-50 font-bold text-[#0f2a5c]'
-                                  : 'border-gray-300 hover:bg-gray-50 text-gray-700'
-                              }`}
-                            >
-                              <input
-                                type="radio"
-                                name="class_target"
-                                checked={formData.class_target === cls}
-                                onChange={() => setFormData({ ...formData, class_target: cls })}
-                                className="w-4 h-4"
-                              />
-                              <span>{cls.split(' (')[0]}</span>
-                            </label>
-                          ))}
+                          {CLASS_OPTIONS.map((cls) => {
+                            const info = CLASS_DISPLAY[cls];
+                            return (
+                              <label
+                                key={cls}
+                                className={`flex items-start gap-2.5 p-3 border rounded cursor-pointer transition-colors ${
+                                  formData.class_target === cls
+                                    ? 'border-[#0f2a5c] bg-blue-50 text-[#0f2a5c] ring-1 ring-[#0f2a5c]/20'
+                                    : 'border-gray-300 hover:bg-gray-50 text-gray-700'
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="class_target"
+                                  checked={formData.class_target === cls}
+                                  onChange={() => setFormData({ ...formData, class_target: cls })}
+                                  className="w-4 h-4 mt-0.5 shrink-0"
+                                />
+                                <div className="leading-tight">
+                                  <div className="text-sm font-bold">{info?.short || cls.split(' (')[0]}</div>
+                                  <div className="text-[11px] text-gray-600 mt-0.5">{info?.sub}</div>
+                                </div>
+                              </label>
+                            );
+                          })}
                         </div>
                       </div>
 
