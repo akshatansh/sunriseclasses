@@ -163,8 +163,8 @@ export default function ScholarshipPage() {
   const shareOnWhatsApp = (rollNo?: string, studentName?: string, cls?: string) => {
     const shareUrl = `${window.location.origin}/stse`;
     const msg = rollNo
-      ? `मैंने *STSE 2028 (Sunrise Talent Search Exam)* में बिल्कुल FREE रजिस्ट्रेशन कर लिया है!\nमेरा रोल नंबर: *${rollNo}*${studentName ? ` (${studentName}` : ''}${cls ? ` - ${cls})` : studentName ? ')' : ''}\n\n📅 एडमिट कार्ड: *${config.admit_card_date || '1 जनवरी 2027'}*\n📝 ऑफलाइन परीक्षा: *${config.exam_date || '3 जनवरी 2027'}*\n🏆 ऑनलाइन रिजल्ट: *${config.result_date || '6 जनवरी 2027'}*\n\nClass 8th, 9th & 10th के छात्रों के लिए — *Top 10 को Up to 100% तक Scholarship*!\nतुम भी अभी फ्री फॉर्म भरो:\n${shareUrl}`
-      : `*STSE 2028 — Sunrise Classes, Champanagar*\nकक्षा 8वीं, 9वीं और 10वीं के छात्रों के लिए 100% निःशुल्क प्रतिभा खोज परीक्षा!\n\n📅 एडमिट कार्ड: ${config.admit_card_date || '1 जनवरी 2027'}\n📝 परीक्षा तिथि: ${config.exam_date || '3 जनवरी 2027'}\n🏆 ऑनलाइन रिजल्ट: ${config.result_date || '6 जनवरी 2027'}\n\n*Top 10 को Up to 100% तक Scholarship* (Class-wise)!\nअभी फ्री रजिस्ट्रेशन करें:\n${shareUrl}`;
+      ? `मैंने *STSE 2027-28 (Sunrise Talent Search Exam)* में बिल्कुल FREE रजिस्ट्रेशन कर लिया है!\nमेरा रोल नंबर: *${rollNo}*${studentName ? ` (${studentName}` : ''}${cls ? ` - ${cls})` : studentName ? ')' : ''}\n\n📅 एडमिट कार्ड: *${config.admit_card_date || '1 जनवरी 2027'}*\n📝 ऑफलाइन परीक्षा: *${config.exam_date || '3 जनवरी 2027'}*\n🏆 ऑनलाइन रिजल्ट: *${config.result_date || '6 जनवरी 2027'}*\n\nClass 8th, 9th & 10th के छात्रों के लिए — *Top 10 को Up to 100% तक Scholarship*!\nतुम भी अभी फ्री फॉर्म भरो:\n${shareUrl}`
+      : `*STSE 2027-28 — Sunrise Classes, Champanagar*\nकक्षा 8वीं, 9वीं और 10वीं के छात्रों के लिए 100% निःशुल्क प्रतिभा खोज परीक्षा!\n\n📅 एडमिट कार्ड: ${config.admit_card_date || '1 जनवरी 2027'}\n📝 परीक्षा तिथि: ${config.exam_date || '3 जनवरी 2027'}\n🏆 ऑनलाइन रिजल्ट: ${config.result_date || '6 जनवरी 2027'}\n\n*Top 10 को Up to 100% तक Scholarship* (Class-wise)!\nअभी फ्री रजिस्ट्रेशन करें:\n${shareUrl}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 
@@ -378,7 +378,7 @@ export default function ScholarshipPage() {
               <>
                 <ShieldCheck className="w-10 h-10 mx-auto mb-1" />
                 <div className="text-lg font-extrabold">VERIFIED ADMIT CARD</div>
-                <div className="text-xs opacity-90">STSE 2028 — Sunrise Classes, Champanagar</div>
+                <div className="text-xs opacity-90">STSE 2027-28 — Sunrise Classes, Champanagar</div>
               </>
             )}
           </div>
@@ -411,7 +411,7 @@ export default function ScholarshipPage() {
 
           <div className="px-5 pb-5">
             <Link to="/stse" className="block w-full py-2.5 text-center bg-[#0f2a5c] text-white font-bold rounded-lg text-sm hover:bg-[#1a3a7a]">
-              Back to STSE 2028 Portal
+              Back to STSE 2027-28 Portal
             </Link>
           </div>
         </div>
@@ -422,9 +422,9 @@ export default function ScholarshipPage() {
   return (
     <div className="min-h-screen bg-[#f7f7f5] text-gray-800 font-sans">
       <Seo
-        title="STSE 2028 | Class 8th, 9th & 10th Scholarship Test - Sunrise Classes"
-        description="Free offline OMR scholarship test (STSE 2028) for Class 8th, 9th & 10th students in Champanagar, Purnia. Exam: 3 Jan 2027, Admit Card: 1 Jan 2027, Result: 6 Jan 2027. Top 10 eligible for up to 100% scholarship."
-        keywords="STSE 2028, Sunrise Classes Champanagar, Class 8 9 10 scholarship exam Purnia, free talent search test Bihar, STSE admit card, STSE result"
+        title="STSE 2027-28 | Class 8th, 9th & 10th Scholarship Test - Sunrise Classes"
+        description="Free offline OMR scholarship test (STSE 2027-28) for Class 8th, 9th & 10th students in Champanagar, Purnia. Exam: 3 Jan 2027, Admit Card: 1 Jan 2027, Result: 6 Jan 2027. Top 10 eligible for up to 100% scholarship."
+        keywords="STSE 2027-28, Sunrise Classes Champanagar, Class 8 9 10 scholarship exam Purnia, free talent search test Bihar, STSE admit card, STSE result"
         url="/stse"
       />
 
@@ -475,13 +475,13 @@ export default function ScholarshipPage() {
         <div className="max-w-5xl mx-auto px-3.5 sm:px-4 py-6 sm:py-10">
           <div className="text-center">
             <div className="inline-block border border-[#0f2a5c] text-[#0f2a5c] text-[10px] sm:text-xs font-bold uppercase tracking-wider px-3 py-1 mb-3 rounded-sm">
-              STSE 2028 | कक्षा 8वीं, 9वीं और 10वीं
+              STSE 2027-28 | कक्षा 8वीं, 9वीं और 10वीं
             </div>
             <h1 className="text-xl sm:text-4xl font-extrabold text-[#0f2a5c] leading-snug mb-1">
               सनराइज प्रतिभा खोज एवं छात्रवृत्ति परीक्षा
             </h1>
             <div className="text-xs sm:text-xl font-bold text-[#d48806] tracking-wide mb-3">
-              Sunrise Talent Search Examination 2028
+              Sunrise Talent Search Examination 2027-28
             </div>
 
             {/* Mobile-friendly quick highlight pills */}
@@ -615,7 +615,7 @@ export default function ScholarshipPage() {
                 प्रिय अभिभावक एवं छात्र-छात्राओं,
               </p>
               <p className="text-sm text-gray-600 leading-relaxed mb-3">
-                STSE 2028 का उद्देश्य हमारे क्षेत्र — चंपानगर एवं आसपास के गांवों — के{' '}
+                STSE 2027-28 का उद्देश्य हमारे क्षेत्र — चंपानगर एवं आसपास के गांवों — के{' '}
                 <strong>कक्षा 8वीं, 9वीं और 10वीं</strong> के प्रतिभाशाली बच्चों को एक सही मंच देना है।
                 हर कक्षा की अलग मेरिट लिस्ट बनेगी ताकि मुकाबला पूरी तरह निष्पक्ष हो।
                 हर कक्षा के <strong>Top 10 छात्रों को Up to 100% तक Scholarship</strong> का अवसर मिलेगा।
@@ -912,7 +912,7 @@ export default function ScholarshipPage() {
                 ) : (
                   <>
                     <div className="mb-5 pb-4 border-b border-gray-100">
-                      <h2 className="text-base font-bold text-[#0f2a5c]">STSE 2028 — निःशुल्क पंजीकरण प्रपत्र</h2>
+                      <h2 className="text-base font-bold text-[#0f2a5c]">STSE 2027-28 — निःशुल्क पंजीकरण प्रपत्र</h2>
                       <p className="text-xs text-gray-500 mt-0.5">
                         अभी फॉर्म भरकर रोल नंबर प्राप्त करें। एडमिट कार्ड <strong>{config.admit_card_date || '1 जनवरी 2027'}</strong> से जारी होगा।
                       </p>
@@ -1344,12 +1344,12 @@ export default function ScholarshipPage() {
                 <div className="mb-4 pb-4 border-b border-gray-100">
                   <h2 className="text-base font-bold text-[#0f2a5c] flex items-center gap-2">
                     <Trophy className="w-5 h-5 text-[#f5a623]" />
-                    STSE 2028 ऑनलाइन रिजल्ट (Scorecard)
+                    STSE 2027-28 ऑनलाइन रिजल्ट (Scorecard)
                   </h2>
                   <p className="text-xs text-gray-500 mt-0.5">
                     {config.results_released
                       ? 'अपना पूरा नाम और यूनिक रोल नंबर दर्ज करके अपना रिजल्ट और स्कोरकार्ड PDF डाउनलोड करें।'
-                      : `STSE 2028 का परिणाम ${config.result_date || '6 जनवरी 2027'} को इसी पोर्टल पर घोषित किया जाएगा।`}
+                      : `STSE 2027-28 का परिणाम ${config.result_date || '6 जनवरी 2027'} को इसी पोर्टल पर घोषित किया जाएगा।`}
                   </p>
                 </div>
 
@@ -1549,7 +1549,7 @@ export default function ScholarshipPage() {
         </section>
 
         <div className="text-center text-xs text-gray-400 pb-20 sm:pb-4">
-          © Sunrise Classes &amp; Academy, Champanagar, Purnia, Bihar — STSE 2028
+          © Sunrise Classes &amp; Academy, Champanagar, Purnia, Bihar — STSE 2027-28
         </div>
       </div>
 

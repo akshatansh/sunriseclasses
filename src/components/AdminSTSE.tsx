@@ -270,7 +270,7 @@ export default function AdminSTSE() {
     const fullPhone = phone.length === 10 ? `91${phone}` : phone;
     const msg =
       `नमस्ते *${r.student_name}*!\n` +
-      `आपकी *STSE 2028* (Sunrise Talent Search Exam) से जुड़ी जानकारी:\n` +
+      `आपकी *STSE 2027-28* (Sunrise Talent Search Exam) से जुड़ी जानकारी:\n` +
       `• रोल नंबर: *${r.roll_number}*\n` +
       `• कक्षा: *${(r.class_target || 'Class 10th').split(' (')[0]}*\n` +
       `• परीक्षा तिथि: *${r.exam_date || config.exam_date || '3 जनवरी 2027 (रविवार)'}*\n` +
@@ -789,7 +789,7 @@ export default function AdminSTSE() {
           <div>
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#f5a623] mb-1">
               <Trophy className="w-4 h-4" />
-              STSE 2028 Command Center
+              STSE 2027-28 Command Center
             </div>
             <h2 className="text-2xl font-extrabold text-white">
               सनराइज प्रतिभा खोज परीक्षा 2028 (प्रबंधन)
@@ -1725,7 +1725,7 @@ export default function AdminSTSE() {
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <h3 className="text-lg font-bold text-[#0f2a5c] mb-4 flex items-center gap-2">
               <Calendar className="w-5 h-5 text-[#f5a623]" />
-              STSE 2028 सेटिंग्स
+              STSE 2027-28 सेटिंग्स
             </h3>
             <form onSubmit={handleSaveConfig} className="space-y-3.5">
               <div>

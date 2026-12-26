@@ -251,7 +251,7 @@ function drawInstitutionalHeader(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(...GOLD);
-  doc.text('SUNRISE TALENT SEARCH EXAMINATION - STSE 2028', textX, 37, { align: 'center' });
+  doc.text('SUNRISE TALENT SEARCH EXAMINATION - STSE 2027-28', textX, 37, { align: 'center' });
 
   doc.setFillColor(...bannerColor);
   doc.rect(9, 51.5, pageW - 18, 7, 'F');
@@ -578,7 +578,7 @@ export async function generateAdmitCardPDF(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
   doc.text(
-    `Roll No: ${reg.roll_number}  |  Generated on: ${new Date().toLocaleDateString('en-IN')}  |  STSE 2028 - Sunrise Classes & Academy, Champanagar`,
+    `Roll No: ${reg.roll_number}  |  Generated on: ${new Date().toLocaleDateString('en-IN')}  |  STSE 2027-28 - Sunrise Classes & Academy, Champanagar`,
     pageW / 2, pageH - 10.5, { align: 'center' }
   );
 
@@ -744,7 +744,7 @@ export async function generateResultCardPDF(
       : 'Eligible for Up to 100% Scholarship! Contact Sunrise Classes Campus for counselling.'
     : reg.scholarship_percentage
     ? `Eligible for ${reg.scholarship_percentage}% Scholarship on Sunrise Classes Tuition Fees.`
-    : 'Thank you for participating in STSE 2028! Visit campus for guidance & counselling.';
+    : 'Thank you for participating in STSE 2027-28! Visit campus for guidance & counselling.';
 
   const msgLines = doc.splitTextToSize(statusMessage, statusBoxW - 10);
   doc.text(msgLines, 12 + statusBoxW / 2, nextY + 15, { align: 'center' });
@@ -781,7 +781,7 @@ export async function generateResultCardPDF(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
   doc.text(
-    `Roll No: ${reg.roll_number}  |  Generated on: ${new Date().toLocaleDateString('en-IN')}  |  STSE 2028 Official Result - Sunrise Classes & Academy`,
+    `Roll No: ${reg.roll_number}  |  Generated on: ${new Date().toLocaleDateString('en-IN')}  |  STSE 2027-28 Official Result - Sunrise Classes & Academy`,
     pageW / 2, pageH - 10.5, { align: 'center' }
   );
 
@@ -891,8 +891,8 @@ export async function generateMeritCertificatePDF(
 
   const clsClean = cleanForPdf(reg.class_target) || 'Class 10th';
   const bodyText = isTop10
-    ? `for securing Rank #${reg.rank} in ${clsClean} in the Sunrise Talent Search Examination (STSE 2028) held on ${cleanForPdf(reg.exam_date || config?.exam_date || '3 January 2027')}, scoring ${reg.marks_obtained ?? '-'}/50 marks.`
-    : `for successfully participating in the Sunrise Talent Search Examination (STSE 2028) - ${clsClean} held on ${cleanForPdf(reg.exam_date || config?.exam_date || '3 January 2027')}.`;
+    ? `for securing Rank #${reg.rank} in ${clsClean} in the Sunrise Talent Search Examination (STSE 2027-28) held on ${cleanForPdf(reg.exam_date || config?.exam_date || '3 January 2027')}, scoring ${reg.marks_obtained ?? '-'}/50 marks.`
+    : `for successfully participating in the Sunrise Talent Search Examination (STSE 2027-28) - ${clsClean} held on ${cleanForPdf(reg.exam_date || config?.exam_date || '3 January 2027')}.`;
 
   const lines = doc.splitTextToSize(bodyText, pageW - 70);
   doc.setFontSize(12.5);
@@ -987,7 +987,7 @@ export async function generateSTSEPosterPDF(config?: STSEConfig): Promise<void> 
   doc.setTextColor(...WHITE);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(34);
-  doc.text('STSE 2028', pageW / 2, 74, { align: 'center' });
+  doc.text('STSE 2027-28', pageW / 2, 74, { align: 'center' });
 
   doc.setFontSize(16);
   doc.text('SUNRISE TALENT SEARCH EXAMINATION', pageW / 2, 86, { align: 'center' });

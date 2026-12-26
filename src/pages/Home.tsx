@@ -21,7 +21,7 @@ export default function Home() {
       />
       <Hero />
 
-      {/* STSE 2028 Announcement Banner */}
+      {/* STSE 2027-28 Announcement Banner */}
       <section className="bg-[#06162f] py-4 sm:py-6 px-4 sm:px-6 lg:px-8 border-y border-[#f5a623]/30">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 bg-gradient-to-r from-[#0f2a5c] via-[#153e75] to-[#0f2a5c] p-4 sm:p-6 rounded-2xl border-2 border-[#f5a623]/60 shadow-2xl">
           <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
