@@ -34,13 +34,26 @@ const LOCAL_SCHOOLS = [
 
 const LOCAL_VILLAGES = [
   'चंपानगर (Champanagar)',
-  'श्रीनगर (Srinagar)',
-  'खुटी धुनैली (Khuthi Dhunaili)',
-  'झौआरी / कदवा (Jhouari / Kadwa)',
-  'बनमनखी रोड क्षेत्र (Banmankhi Road Area)',
-  'महाराजपुर / रामपुर (Maharajpur / Rampur)',
-  'अन्य 8 KM का गांव/क्षेत्र (Other Area within 8km)',
+  'रामनगर (Ramnagar)',
+  'मसूरिया (Masuraiya)',
+  'प्राणपट्टी (Pranpatti)',
+  'जगनी (Jagni)',
+  'जगनी A (Jagni A)',
+  'जगनी B (Jagni B)',
+  'जगनी C (Jagni C)',
+  'जयमंगला (Jaymangla)',
+  'कोहबरा (Kohbara)',
+  'कथा जगन्नाथपुर (Katha Jagannathpur)',
+  'पोखरिया (Pokhariya)',
+  'अशरफ नगर (Ashraf Nagar)',
+  'प्रसादपुर (Prasadpur)',
+  'मोगलाहा (Moghlaha)',
+  'चड़िया रहिका (Chariya Rahika)',
+  'अयोध्या नगर (Ayodhya Nagar)',
+  'अन्य गांव / क्षेत्र (Other)',
 ];
+
+const OTHER_VILLAGE_OPTION = 'अन्य गांव / क्षेत्र (Other)';
 
 const SYLLABUS_BY_CLASS: Record<string, { basis: string; math: string; science: string; reasoning: string }> = {
   'Class 8th (Batch 2028)': {
@@ -173,6 +186,10 @@ export default function ScholarshipPage() {
       setErrorMessage('कृपया मान्य 10-अंकों का मोबाइल नंबर दर्ज करें।');
       return;
     }
+    if (formData.village_area === OTHER_VILLAGE_OPTION && !formData.custom_village.trim()) {
+      setErrorMessage('कृपया अपने गांव या मोहल्ले का नाम लिखें।');
+      return;
+    }
 
     setLoading(true);
     const finalSchool =
@@ -180,7 +197,7 @@ export default function ScholarshipPage() {
         ? formData.custom_school.trim()
         : formData.school_name;
     const finalVillage =
-      formData.village_area === 'अन्य 8 KM का गांव/क्षेत्र (Other Area within 8km)' && formData.custom_village.trim()
+      formData.village_area === OTHER_VILLAGE_OPTION
         ? formData.custom_village.trim()
         : formData.village_area;
 
@@ -921,7 +938,6 @@ export default function ScholarshipPage() {
                       <div>
                         <label className="block text-xs font-bold text-gray-700 mb-1">
                           गांव / मोहल्ला / क्षेत्र <span className="text-red-500">*</span>
-                          <span className="text-gray-400 font-normal ml-1">(8 km के अंदर)</span>
                         </label>
                         <select
                           value={formData.village_area}
@@ -932,13 +948,14 @@ export default function ScholarshipPage() {
                             <option key={i} value={v}>{v}</option>
                           ))}
                         </select>
-                        {formData.village_area === 'अन्य 8 KM का गांव/क्षेत्र (Other Area within 8km)' && (
+                        {formData.village_area === OTHER_VILLAGE_OPTION && (
                           <input
                             type="text"
-                            placeholder="अपने गांव या क्षेत्र का नाम लिखें"
+                            required
+                            placeholder="अपने गांव / मोहल्ले का पूरा नाम लिखें *"
                             value={formData.custom_village}
                             onChange={(e) => setFormData({ ...formData, custom_village: e.target.value })}
-                            className="w-full mt-2 px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:border-[#0f2a5c]"
+                            className="w-full mt-2 px-3 py-2.5 border-2 border-[#0f2a5c]/40 rounded text-sm focus:outline-none focus:border-[#0f2a5c] bg-blue-50/30"
                           />
                         )}
                       </div>
