@@ -337,12 +337,114 @@ export async function deleteSTSERegistration(id: string): Promise<boolean> {
   }
 }
 
-// Compute CLASS-WISE ranks from marks_obtained (Class 8th, 9th, 10th ranked separately)
+export async function updateSTSERegistrationDetails(
+  id: string,
+  patch: Partial<STSERegistration>
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    let { error } = await supabase
+      .from('stse_registrations')
+      .update(patch)
+      .eq('id', id);
+
+    // Gracefully ignore missing optional rejection_reason column if SQL migration hasn't been run yet
+    if (error && (error.message?.includes('rejection_reason') || error.details?.includes('rejection_reason'))) {
+      const { rejection_reason, ...safePatch } = patch as any;
+      const retry = await supabase
+        .from('stse_registrations')
+        .update(safePatch)
+        .eq('id', id);
+      error = retry.error;
+    }
+
+    if (error) throw error;
+    return { success: true };
+  } catch (err: any) {
+    console.error('Failed to update registration details', err);
+    return { success: false, error: err?.message || 'Update failed' };
+  }
+}
+
+export async function bulkAssignSTSESchedule(
+  ids: string[],
+  examDate?: string,
+  shiftPreference?: string
+): Promise<{ updated: number; error?: string }> {
+  try {
+    const patch: Partial<STSERegistration> = {};
+    if (examDate && examDate.trim()) patch.exam_date = examDate.trim();
+    if (shiftPreference && shiftPreference.trim()) patch.shift_preference = shiftPreference.trim();
+
+    if (Object.keys(patch).length === 0 || ids.length === 0) {
+      return { updated: 0 };
+    }
+
+    const { error } = await supabase
+      .from('stse_registrations')
+      .update(patch)
+      .in('id', ids);
+
+    if (error) throw error;
+    return { updated: ids.length };
+  } catch (err: any) {
+    console.error('Bulk schedule update failed', err);
+    return { updated: 0, error: err?.message || 'Bulk update failed' };
+  }
+}
+
+export interface BulkMarksRow {
+  roll_number: string;
+  marks_obtained: number;
+  scholarship_percentage?: number | null;
+}
+
+export async function bulkImportSTSEMarks(
+  rows: BulkMarksRow[]
+): Promise<{ updated: number; notFound: string[]; errors: string[] }> {
+  let updated = 0;
+  const notFound: string[] = [];
+  const errors: string[] = [];
+
+  for (const row of rows) {
+    const roll = row.roll_number.trim().toUpperCase();
+    if (!roll) continue;
+    if (isNaN(row.marks_obtained) || row.marks_obtained < 0 || row.marks_obtained > 50) {
+      errors.push(`${roll}: Invalid marks (${row.marks_obtained})`);
+      continue;
+    }
+
+    const patch: Record<string, any> = {
+      marks_obtained: row.marks_obtained,
+      status: 'evaluated',
+    };
+    if (typeof row.scholarship_percentage === 'number' && !isNaN(row.scholarship_percentage)) {
+      patch.scholarship_percentage = row.scholarship_percentage;
+    }
+
+    const { data, error } = await supabase
+      .from('stse_registrations')
+      .update(patch)
+      .ilike('roll_number', roll)
+      .select('id');
+
+    if (error) {
+      errors.push(`${roll}: ${error.message}`);
+    } else if (!data || data.length === 0) {
+      notFound.push(roll);
+    } else {
+      updated += data.length;
+    }
+  }
+
+  return { updated, notFound, errors };
+}
+
+// Compute CLASS-WISE ranks from marks_obtained (excludes rejected students)
 export async function recalculateSTSERanks(registrations: STSERegistration[]): Promise<{ updated: number; error?: string }> {
   try {
     const groups = new Map<string, STSERegistration[]>();
     for (const r of registrations) {
-      if (!r.id || typeof r.marks_obtained !== 'number') continue;
+      if (!r.id || r.status === 'rejected' || typeof r.marks_obtained !== 'number') continue;
       const clsKey = (r.class_target || 'Class 10th').trim();
       const list = groups.get(clsKey) || [];
       list.push(r);

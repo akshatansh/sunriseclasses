@@ -1173,12 +1173,18 @@ export default function ScholarshipPage() {
                             <div className="text-xs text-gray-600 space-y-1">
                               <div>कक्षा: <span className="font-semibold text-gray-800">{res.class_target || 'Class 10th'}</span></div>
                               <div>पिता का नाम: <span className="font-medium text-gray-800">{res.father_name}</span></div>
+                              <div>परीक्षा तिथि: <span className="font-semibold text-[#0f2a5c]">{res.exam_date || config.exam_date}</span></div>
                               <div>परीक्षा शिफ्ट: <span className="font-medium text-gray-800">{res.shift_preference}</span></div>
                             </div>
                           </div>
                         </div>
 
-                        {config.admit_card_released ? (
+                        {res.status === 'rejected' ? (
+                          <div className="w-full py-2.5 px-3 bg-red-50 border border-red-300 text-red-800 font-semibold rounded text-xs text-center">
+                            यह आवेदन अस्वीकार (Rejected) कर दिया गया है।
+                            {res.rejection_reason ? ` कारण: ${res.rejection_reason}।` : ''} जानकारी के लिए कॉल करें: +91 99731 52070
+                          </div>
+                        ) : config.admit_card_released ? (
                           <button
                             onClick={() => generateAdmitCardPDF(res, config)}
                             className="w-full py-2.5 bg-[#f5a623] text-[#0f2a5c] font-bold rounded text-sm hover:bg-amber-400 transition-colors flex items-center justify-center gap-2"
@@ -1260,6 +1266,15 @@ export default function ScholarshipPage() {
                     {searchResults.length > 0 && (
                       <div className="mt-5 space-y-4">
                         {searchResults.map((res) => {
+                          if (res.status === 'rejected') {
+                            return (
+                              <div key={res.roll_number} className="border-2 border-red-300 rounded-xl bg-red-50 p-4 text-xs text-red-800">
+                                <div className="font-bold text-sm mb-1">{res.student_name} ({res.roll_number})</div>
+                                यह आवेदन अस्वीकार (Rejected) कर दिया गया है।
+                                {res.rejection_reason ? ` कारण: ${res.rejection_reason}।` : ''} अधिक जानकारी के लिए संपर्क करें: +91 99731 52070
+                              </div>
+                            );
+                          }
                           const hasMarks = typeof res.marks_obtained === 'number';
                           const pct = hasMarks ? ((res.marks_obtained! / 50) * 100).toFixed(1) : null;
                           const isTop10 = Boolean(res.rank && res.rank <= 10);

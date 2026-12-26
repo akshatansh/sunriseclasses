@@ -18,6 +18,7 @@ export interface STSERegistration {
   scholarship_percentage?: number;
   prize_won?: string;
   status?: string;
+  rejection_reason?: string;
   created_at?: string;
   photo_base64?: string;
 }
@@ -409,7 +410,8 @@ export async function generateAdmitCardPDF(
   doc.setFontSize(9);
   doc.text('EXAMINATION DETAILS & SCHEDULE', pageW / 2, examY + 4.8, { align: 'center' });
 
-  const cleanExamDate = cleanForPdf(config?.exam_date || reg.exam_date || '3 January 2027 (Sunday)');
+  // Student-specific exam_date takes priority (for 2-day exams)
+  const cleanExamDate = cleanForPdf(reg.exam_date || config?.exam_date || '3 January 2027 (Sunday)');
   const cleanResultDate = cleanForPdf(config?.result_date || '6 January 2027');
   const shift = cleanForPdf(reg.shift_preference) || 'Shift 1: 09:30 AM - 10:30 AM';
   const venue = cleanForPdf(config?.venue) || 'Sunrise Classes & Academy, Main Market, Champanagar, Purnia (Bihar)';
@@ -494,19 +496,47 @@ export async function generateAdmitCardPDF(
   doc.text('IMPORTANT INSTRUCTIONS FOR CANDIDATES', pageW / 2, instrY + 4.2, { align: 'center' });
 
   const instructions = [
-    '1. Carry a printed copy of this Admit Card along with School ID Card / Aadhaar Card.',
+    '1. Carry a printed copy of this Admit Card along with ORIGINAL School ID Card / Aadhaar Card (mandatory).',
     '2. Bring your own blue or black ballpoint pen for filling the OMR sheet.',
     '3. Mobile phones, calculators, and electronic devices are strictly NOT allowed in the exam hall.',
     '4. Report at the examination center at least 30 minutes before the start of your shift.',
-    "5. Follow the invigilator's instructions inside the examination hall.",
+    '5. Impersonation or unfair means will lead to immediate disqualification.',
+    "6. Follow the invigilator's instructions inside the examination hall.",
   ];
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.8);
+  doc.setFontSize(7.6);
   doc.setTextColor(...DARK);
   instructions.forEach((inst, i) => {
-    doc.text(inst, 15, instrY + 10 + i * 4.8);
+    doc.text(inst, 15, instrY + 10 + i * 4.5);
   });
+
+  // ─── INVIGILATOR ANTI-IMPERSONATION VERIFICATION BOX ───
+  const verY = instrY + 40;
+  doc.setFillColor(...LIGHT);
+  doc.setDrawColor(...NAVY);
+  doc.setLineWidth(0.5);
+  doc.roundedRect(12, verY, pageW - 24, 16, 1.5, 1.5, 'FD');
+
+  doc.setTextColor(...NAVY);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.text('EXAM HALL VERIFICATION (TO BE FILLED BY INVIGILATOR ONLY)', 15, verY + 5);
+
+  doc.setTextColor(...DARK);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  // Checkboxes
+  doc.rect(15, verY + 8.5, 3.5, 3.5);
+  doc.text('Face / Photo Matched', 20, verY + 11.5);
+
+  doc.rect(62, verY + 8.5, 3.5, 3.5);
+  doc.text('ID Proof Verified (Aadhaar / School ID)', 67, verY + 11.5);
+
+  doc.line(pageW - 60, verY + 12, pageW - 16, verY + 12);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7);
+  doc.text('Invigilator Signature', pageW - 38, verY + 14.8, { align: 'center' });
 
   drawSignatures(doc, pageW, pageH, "Candidate's Signature", 'Controller of Examinations');
 

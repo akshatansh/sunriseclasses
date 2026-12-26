@@ -1,14 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Users, Search, Download, Edit2, Check, RefreshCw, Calendar,
-  Clock, Award, Trophy, FileSpreadsheet, Printer, Trash2, Calculator,
-  Lock, Unlock, FileText
+  Award, Trophy, FileSpreadsheet, Printer, Trash2, Calculator,
+  Lock, Unlock, FileText, Ban, CheckCircle2, AlertTriangle, Upload, SlidersHorizontal
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
-  getAllSTSERegistrations, updateSTSERegistrationMarks,
-  getSTSEConfig, updateSTSEConfig, deleteSTSERegistration, recalculateSTSERanks
+  getAllSTSERegistrations,
+  updateSTSERegistrationMarks,
+  updateSTSERegistrationDetails,
+  bulkAssignSTSESchedule,
+  bulkImportSTSEMarks,
+  getSTSEConfig,
+  updateSTSEConfig,
+  deleteSTSERegistration,
+  recalculateSTSERanks,
+  BulkMarksRow,
 } from '../lib/stse';
 import {
   generateAdmitCardPDF,
@@ -17,6 +25,36 @@ import {
   STSERegistration,
   STSEConfig,
 } from '../lib/admitCardPdf';
+
+const CLASS_OPTIONS = [
+  'Class 8th (Batch 2028)',
+  'Class 9th (Batch 2028)',
+  'Class 10th (Matric 2028)',
+];
+
+function parseSimpleCsvLine(line: string): string[] {
+  const result: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      result.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
 
 export default function AdminSTSE() {
   const [registrations, setRegistrations] = useState<STSERegistration[]>([]);
@@ -35,18 +73,68 @@ export default function AdminSTSE() {
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [selectedShift, setSelectedShift] = useState<string>('all');
   const [selectedSchool, setSelectedSchool] = useState<string>('all');
+  const [selectedStatus, setSelectedStatus] = useState<'all' | 'active' | 'suspect' | 'rejected'>('all');
 
-  const [editingId, setEditingId] = useState<string | null>(null);
+  // Inline marks editing
+  const [editingMarksId, setEditingMarksId] = useState<string | null>(null);
   const [marksInput, setMarksInput] = useState<string>('');
   const [savingMarks, setSavingMarks] = useState(false);
+
+  // Actions
   const [calculatingRanks, setCalculatingRanks] = useState(false);
   const [togglingPhase, setTogglingPhase] = useState(false);
+  const [uploadingCsv, setUploadingCsv] = useState(false);
+  const csvInputRef = useRef<HTMLInputElement>(null);
 
+  // Modals
   const [showConfigModal, setShowConfigModal] = useState(false);
   const [configForm, setConfigForm] = useState<STSEConfig>(config);
   const [savingConfig, setSavingConfig] = useState(false);
 
-  const uniqueSchools = Array.from(new Set(registrations.map((r) => r.school_name).filter(Boolean)));
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [bulkDate, setBulkDate] = useState('');
+  const [bulkShift, setBulkShift] = useState('');
+  const [savingBulk, setSavingBulk] = useState(false);
+
+  const [editStudent, setEditStudent] = useState<STSERegistration | null>(null);
+  const [savingStudent, setSavingStudent] = useState(false);
+
+  const uniqueSchools = useMemo(
+    () => Array.from(new Set(registrations.map((r) => r.school_name).filter(Boolean))),
+    [registrations]
+  );
+
+  // Fraud & duplicate detection maps
+  const { phoneCounts, nameCounts } = useMemo(() => {
+    const pCounts = new Map<string, number>();
+    const nCounts = new Map<string, number>();
+    for (const r of registrations) {
+      if (r.status === 'rejected') continue;
+      if (r.phone) pCounts.set(r.phone, (pCounts.get(r.phone) || 0) + 1);
+      const nameKey = `${(r.student_name || '').trim().replace(/\s+/g, ' ').toLowerCase()}|${(r.father_name || '').trim().replace(/\s+/g, ' ').toLowerCase()}`;
+      if (nameKey !== '|') nCounts.set(nameKey, (nCounts.get(nameKey) || 0) + 1);
+    }
+    return { phoneCounts: pCounts, nameCounts: nCounts };
+  }, [registrations]);
+
+  const isSuspect = (r: STSERegistration) => {
+    if (r.status === 'rejected') return false;
+    const pCount = phoneCounts.get(r.phone) || 0;
+    const nameKey = `${(r.student_name || '').trim().replace(/\s+/g, ' ').toLowerCase()}|${(r.father_name || '').trim().replace(/\s+/g, ' ').toLowerCase()}`;
+    const nCount = nameCounts.get(nameKey) || 0;
+    return pCount > 1 || nCount > 1;
+  };
+
+  const getDuplicateLabels = (r: STSERegistration) => {
+    const labels: string[] = [];
+    if (r.status === 'rejected') return labels;
+    const pCount = phoneCounts.get(r.phone) || 0;
+    if (pCount > 1) labels.push(`Same Phone (${pCount}x)`);
+    const nameKey = `${(r.student_name || '').trim().replace(/\s+/g, ' ').toLowerCase()}|${(r.father_name || '').trim().replace(/\s+/g, ' ').toLowerCase()}`;
+    const nCount = nameCounts.get(nameKey) || 0;
+    if (nCount > 1) labels.push(`Duplicate Name (${nCount}x)`);
+    return labels;
+  };
 
   const fetchData = async () => {
     setLoading(true);
@@ -78,28 +166,38 @@ export default function AdminSTSE() {
       r.phone?.includes(q) ||
       r.father_name?.toLowerCase().includes(q) ||
       r.school_name?.toLowerCase().includes(q) ||
-      r.village_area?.toLowerCase().includes(q);
+      r.village_area?.toLowerCase().includes(q) ||
+      r.exam_date?.toLowerCase().includes(q);
 
     const matchesClass = selectedClass === 'all' || (r.class_target || '').includes(selectedClass);
     const matchesShift = selectedShift === 'all' || (r.shift_preference || '').includes(selectedShift);
     const matchesSchool = selectedSchool === 'all' || r.school_name === selectedSchool;
 
-    return matchesSearch && matchesClass && matchesShift && matchesSchool;
+    const matchesStatus =
+      selectedStatus === 'all' ||
+      (selectedStatus === 'active' && r.status !== 'rejected') ||
+      (selectedStatus === 'rejected' && r.status === 'rejected') ||
+      (selectedStatus === 'suspect' && isSuspect(r));
+
+    return matchesSearch && matchesClass && matchesShift && matchesSchool && matchesStatus;
   });
 
-  // Statistics
-  const totalCount = registrations.length;
-  const class8Count = registrations.filter((r) => (r.class_target || '').includes('8th')).length;
-  const class9Count = registrations.filter((r) => (r.class_target || '').includes('9th')).length;
-  const class10Count = registrations.filter((r) => !r.class_target || r.class_target.includes('10th')).length;
-  const evaluatedCount = registrations.filter((r) => typeof r.marks_obtained === 'number').length;
+  // Statistics (active only for class counts)
+  const activeRegs = registrations.filter((r) => r.status !== 'rejected');
+  const totalActive = activeRegs.length;
+  const rejectedCount = registrations.filter((r) => r.status === 'rejected').length;
+  const suspectCount = registrations.filter((r) => isSuspect(r)).length;
+  const class8Count = activeRegs.filter((r) => (r.class_target || '').includes('8th')).length;
+  const class9Count = activeRegs.filter((r) => (r.class_target || '').includes('9th')).length;
+  const class10Count = activeRegs.filter((r) => !r.class_target || r.class_target.includes('10th')).length;
+  const evaluatedCount = activeRegs.filter((r) => typeof r.marks_obtained === 'number').length;
 
   const handleTogglePhase = async (field: 'admit_card_released' | 'results_released') => {
     const nextVal = !config[field];
     const label = field === 'admit_card_released' ? 'एडमिट कार्ड डाउनलोड' : 'ऑनलाइन रिजल्ट';
     const okConfirm = window.confirm(
       nextVal
-        ? `क्या आप सभी छात्रों के लिए "${label}" LIVE (चालू) करना चाहते हैं?`
+        ? `क्या आप सभी स्वीकृत (approved) छात्रों के लिए "${label}" LIVE (चालू) करना चाहते हैं?`
         : `क्या आप "${label}" को अस्थायी रूप से बंद (LOCK) करना चाहते हैं?`
     );
     if (!okConfirm) return;
@@ -112,6 +210,29 @@ export default function AdminSTSE() {
       setConfigForm((prev) => ({ ...prev, [field]: nextVal }));
     } else {
       alert('सेटिंग बदलने में समस्या आई। कृपया पुनः प्रयास करें।');
+    }
+  };
+
+  const handleRejectToggle = async (r: STSERegistration) => {
+    if (!r.id) return;
+    if (r.status === 'rejected') {
+      const okConfirm = window.confirm(`क्या आप "${r.student_name}" (${r.roll_number}) को फिर से Approve करना चाहते हैं?`);
+      if (!okConfirm) return;
+      const res = await updateSTSERegistrationDetails(r.id, { status: 'registered', rejection_reason: '' });
+      if (res.success) fetchData();
+      else alert('Error: ' + res.error);
+    } else {
+      const reason = window.prompt(
+        `छात्र "${r.student_name}" (${r.roll_number}) को Reject करने का कारण लिखें:`,
+        'Fake / Duplicate Entry'
+      );
+      if (reason === null) return;
+      const res = await updateSTSERegistrationDetails(r.id, {
+        status: 'rejected',
+        rejection_reason: reason.trim() || 'Invalid / Fraud Registration',
+      });
+      if (res.success) fetchData();
+      else alert('Error: ' + res.error);
     }
   };
 
@@ -128,11 +249,72 @@ export default function AdminSTSE() {
     setSavingMarks(false);
 
     if (ok) {
-      setEditingId(null);
+      setEditingMarksId(null);
       setMarksInput('');
       fetchData();
     } else {
       alert('अंक सेव करने में समस्या आई।');
+    }
+  };
+
+  const handleSaveStudentEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editStudent?.id) return;
+    setSavingStudent(true);
+    const patch: Partial<STSERegistration> = {
+      student_name: editStudent.student_name,
+      father_name: editStudent.father_name,
+      phone: editStudent.phone,
+      whatsapp: editStudent.whatsapp,
+      class_target: editStudent.class_target,
+      shift_preference: editStudent.shift_preference,
+      exam_date: editStudent.exam_date,
+      school_name: editStudent.school_name,
+      village_area: editStudent.village_area,
+      status: editStudent.status,
+      rejection_reason: editStudent.rejection_reason,
+      scholarship_percentage: editStudent.scholarship_percentage,
+    };
+    const res = await updateSTSERegistrationDetails(editStudent.id, patch);
+    setSavingStudent(false);
+    if (res.success) {
+      setEditStudent(null);
+      fetchData();
+    } else {
+      alert('अपडेट करने में समस्या आई: ' + res.error);
+    }
+  };
+
+  const handleBulkAssign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetIds = filtered.filter((r) => r.id && r.status !== 'rejected').map((r) => r.id!);
+    if (targetIds.length === 0) {
+      alert('फिल्टर में कोई सक्रिय छात्र नहीं है।');
+      return;
+    }
+    if (!bulkDate.trim() && !bulkShift.trim()) {
+      alert('कृपया कम से कम नई तारीख या नई शिफ्ट चुनें।');
+      return;
+    }
+    const okConfirm = window.confirm(
+      `अभी फिल्टर में दिख रहे ${targetIds.length} सक्रिय छात्रों पर:\n` +
+        (bulkDate.trim() ? `• Exam Date: ${bulkDate.trim()}\n` : '') +
+        (bulkShift.trim() ? `• Shift: ${bulkShift.trim()}\n` : '') +
+        'लागू करें?'
+    );
+    if (!okConfirm) return;
+
+    setSavingBulk(true);
+    const res = await bulkAssignSTSESchedule(targetIds, bulkDate, bulkShift);
+    setSavingBulk(false);
+    if (res.error) {
+      alert('Error: ' + res.error);
+    } else {
+      alert(`${res.updated} छात्रों की परीक्षा तिथि/शिफ्ट अपडेट हो गई!`);
+      setShowBulkModal(false);
+      setBulkDate('');
+      setBulkShift('');
+      fetchData();
     }
   };
 
@@ -159,17 +341,17 @@ export default function AdminSTSE() {
       alert('रैंक निकालने में समस्या आई: ' + res.error);
       return;
     }
-    alert(`${res.updated} छात्रों की कक्षा-वार (Class-wise) रैंक अपडेट हो गई!`);
+    alert(`${res.updated} स्वीकृत छात्रों की कक्षा-वार (Class-wise) रैंक अपडेट हो गई!`);
     fetchData();
   };
 
   const handleDelete = async (r: STSERegistration) => {
     if (!r.id) return;
-    const confirmed = window.confirm(`क्या आप वाकई "${r.student_name}" (${r.roll_number}) का रजिस्ट्रेशन हटाना चाहते हैं?`);
+    const confirmed = window.confirm(`क्या आप वाकई "${r.student_name}" (${r.roll_number}) को हमेशा के लिए हटाना चाहते हैं?`);
     if (!confirmed) return;
     const ok = await deleteSTSERegistration(r.id);
     if (ok) fetchData();
-    else alert('रजिस्ट्रेशन हटाने में समस्या आई।');
+    else alert('हटाने में समस्या आई।');
   };
 
   const handleExportCSV = () => {
@@ -180,12 +362,13 @@ export default function AdminSTSE() {
 
     const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const headers = [
-      'Roll Number', 'Class', 'Class Rank', 'Student Name', 'Father Name', 'Phone',
-      'WhatsApp', 'School', 'Village/Area', 'Shift', 'Marks (out of 50)',
-      'Scholarship %', 'Merit Status', 'Registered At'
+      'Roll Number', 'Status', 'Class', 'Class Rank', 'Student Name', 'Father Name', 'Phone',
+      'WhatsApp', 'School', 'Village/Area', 'Exam Date', 'Shift', 'Marks (out of 50)',
+      'Scholarship %', 'Merit Status', 'Rejection Reason', 'Registered At'
     ];
     const rows = filtered.map((r) => [
       esc(r.roll_number),
+      esc(r.status || 'registered'),
       esc(r.class_target || 'Class 10th'),
       r.rank ?? '',
       esc(r.student_name),
@@ -194,10 +377,12 @@ export default function AdminSTSE() {
       esc(r.whatsapp || r.phone),
       esc(r.school_name),
       esc(r.village_area),
+      esc(r.exam_date || config.exam_date),
       esc(r.shift_preference),
       r.marks_obtained ?? '',
       r.scholarship_percentage ? `${r.scholarship_percentage}%` : '',
       esc(r.prize_won || ''),
+      esc(r.rejection_reason || ''),
       esc(r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN') : ''),
     ]);
 
@@ -213,7 +398,96 @@ export default function AdminSTSE() {
     URL.revokeObjectURL(url);
   };
 
+  // Download pre-filled Marks Template CSV for fast bulk result entry
+  const handleDownloadMarksTemplate = () => {
+    const activeList = filtered.filter((r) => r.status !== 'rejected');
+    if (activeList.length === 0) {
+      alert('टेम्पलेट के लिए कोई सक्रिय छात्र नहीं है।');
+      return;
+    }
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const headers = ['roll_number', 'student_name', 'class_target', 'marks_obtained', 'scholarship_percentage'];
+    const rows = activeList.map((r) => [
+      esc(r.roll_number),
+      esc(r.student_name),
+      esc(r.class_target || 'Class 10th'),
+      r.marks_obtained ?? '',
+      r.scholarship_percentage ?? '',
+    ]);
+    const csvText = '\uFEFF' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', 'STSE_2028_Marks_Template.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  // Bulk Upload filled Marks CSV
+  const handleCsvMarksUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCsv(true);
+    try {
+      const text = await file.text();
+      const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim().length > 0);
+      if (lines.length < 2) {
+        alert('CSV फाइल खाली है।');
+        return;
+      }
+      const headers = parseSimpleCsvLine(lines[0]).map((h) => h.toLowerCase());
+      const rollIdx = headers.findIndex((h) => h.includes('roll'));
+      const marksIdx = headers.findIndex((h) => h.includes('mark'));
+      const schIdx = headers.findIndex((h) => h.includes('scholar'));
+
+      if (rollIdx === -1 || marksIdx === -1) {
+        alert('CSV में "roll_number" और "marks_obtained" कॉलम होने चाहिए। कृपया पहले Marks Template डाउनलोड करें।');
+        return;
+      }
+
+      const rows: BulkMarksRow[] = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = parseSimpleCsvLine(lines[i]);
+        const roll = cols[rollIdx];
+        const rawMarks = cols[marksIdx];
+        if (!roll || rawMarks === '' || rawMarks === undefined) continue;
+        const marksNum = parseFloat(rawMarks);
+        const schRaw = schIdx !== -1 ? cols[schIdx] : '';
+        const schNum = schRaw !== '' && schRaw !== undefined ? parseFloat(schRaw) : undefined;
+        rows.push({
+          roll_number: roll,
+          marks_obtained: marksNum,
+          scholarship_percentage: schNum !== undefined && !isNaN(schNum) ? schNum : undefined,
+        });
+      }
+
+      if (rows.length === 0) {
+        alert('CSV में कोई अंक (marks) नहीं मिले।');
+        return;
+      }
+
+      const res = await bulkImportSTSEMarks(rows);
+      alert(
+        `अपलोड पूरा हुआ!\n• अपडेट हुए: ${res.updated}\n• नहीं मिले: ${res.notFound.length}` +
+          (res.errors.length ? `\n• त्रुटियां: ${res.errors.length}` : '') +
+          '\n\nअब "कक्षा-वार रैंक निकालें" बटन दबाएं।'
+      );
+      fetchData();
+    } catch (err) {
+      console.error(err);
+      alert('CSV पढ़ने में समस्या आई।');
+    } finally {
+      setUploadingCsv(false);
+      if (csvInputRef.current) csvInputRef.current.value = '';
+    }
+  };
+
+  // Attendance Sheet PDF (Excludes rejected students, includes photo box + ID verify check)
   const handlePrintAttendanceSheet = () => {
+    const activeList = filtered.filter((r) => r.status !== 'rejected');
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const pageW = doc.internal.pageSize.getWidth();
 
@@ -221,42 +495,55 @@ export default function AdminSTSE() {
     doc.rect(0, 0, pageW, 25, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(14);
+    doc.setFontSize(13.5);
     doc.text('SUNRISE TALENT SEARCH EXAMINATION 2028 (STSE)', pageW / 2, 11, { align: 'center' });
-    doc.setFontSize(9);
+    doc.setFontSize(8.5);
     doc.setFont('helvetica', 'normal');
     doc.text(
-      `Attendance Sheet  |  Exam: ${cleanForPdf(config.exam_date)}  |  Class Filter: ${selectedClass === 'all' ? 'All' : selectedClass}`,
+      `Attendance & ID Verification Sheet  |  Approved Students: ${activeList.length}  |  Class: ${selectedClass === 'all' ? 'All' : selectedClass}`,
       pageW / 2, 18, { align: 'center' }
     );
 
-    const tableRows = filtered.map((r, i) => [
+    const tableRows = activeList.map((r, i) => [
       i + 1,
+      '', // Photo thumbnail column
       r.roll_number,
       (r.class_target || '10th').replace('Class ', '').split(' ')[0],
-      cleanForPdf(r.student_name),
-      cleanForPdf(r.father_name),
-      cleanForPdf(r.school_name),
-      r.shift_preference?.includes('Shift 1') ? 'S1' : 'S2',
+      `${cleanForPdf(r.student_name)}\nS/O: ${cleanForPdf(r.father_name)}`,
+      `${cleanForPdf(r.exam_date || config.exam_date)}\n${r.shift_preference?.includes('Shift 1') ? 'Shift 1' : 'Shift 2'}`,
+      '[  ] ID OK',
       '',
     ]);
 
     autoTable(doc, {
       startY: 30,
-      head: [['#', 'Roll No', 'Class', 'Student Name', 'Father Name', 'School', 'Shift', 'Signature']],
+      head: [['#', 'Photo', 'Roll No', 'Cls', 'Student & Father', 'Date / Shift', 'ID Check', 'Signature']],
       body: tableRows,
       theme: 'grid',
-      headStyles: { fillColor: [15, 42, 92], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8 },
-      styles: { fontSize: 7.8, cellPadding: 2.3 },
+      headStyles: { fillColor: [15, 42, 92], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7.5 },
+      styles: { fontSize: 7.3, cellPadding: 2, minCellHeight: 16, valign: 'middle' },
       columnStyles: {
-        0: { cellWidth: 8 },
-        1: { cellWidth: 25, fontStyle: 'bold' },
-        2: { cellWidth: 12 },
-        3: { cellWidth: 33 },
-        4: { cellWidth: 30 },
-        5: { cellWidth: 40 },
-        6: { cellWidth: 11 },
-        7: { cellWidth: 31 },
+        0: { cellWidth: 7 },
+        1: { cellWidth: 14 },
+        2: { cellWidth: 23, fontStyle: 'bold' },
+        3: { cellWidth: 10 },
+        4: { cellWidth: 44 },
+        5: { cellWidth: 36 },
+        6: { cellWidth: 18, halign: 'center' },
+        7: { cellWidth: 36 },
+      },
+      didDrawCell: (data) => {
+        if (data.section === 'body' && data.column.index === 1) {
+          const student = activeList[data.row.index];
+          if (student?.photo_base64) {
+            try {
+              const fmt = student.photo_base64.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+              doc.addImage(student.photo_base64, fmt, data.cell.x + 1.5, data.cell.y + 1, 11, 14);
+            } catch {
+              // ignore image failure
+            }
+          }
+        }
       },
     });
 
@@ -265,73 +552,113 @@ export default function AdminSTSE() {
 
   return (
     <div className="space-y-5">
+      {/* Hidden CSV Input */}
+      <input
+        ref={csvInputRef}
+        type="file"
+        accept=".csv,text/csv"
+        onChange={handleCsvMarksUpload}
+        className="hidden"
+      />
+
       {/* Top Header */}
-      <div className="bg-gradient-to-r from-[#0f2a5c] to-[#153e75] rounded-2xl p-6 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#f5a623] mb-1">
-            <Trophy className="w-4 h-4" />
-            STSE 2028 Control Center (Class 8th, 9th &amp; 10th)
+      <div className="bg-gradient-to-r from-[#0f2a5c] to-[#153e75] rounded-2xl p-6 text-white shadow-lg flex flex-col gap-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#f5a623] mb-1">
+              <Trophy className="w-4 h-4" />
+              STSE 2028 Control Center (Class 8th, 9th &amp; 10th)
+            </div>
+            <h2 className="text-2xl font-extrabold text-white">
+              सनराइज प्रतिभा खोज परीक्षा 2028 (प्रबंधन)
+            </h2>
+            <p className="text-slate-200 text-xs sm:text-sm mt-1">
+              एडमिट कार्ड: <strong>{config.admit_card_date || '1 जनवरी 2027'}</strong> | डिफ़ॉल्ट परीक्षा:{' '}
+              <strong>{config.exam_date}</strong> | रिजल्ट: <strong>{config.result_date || '6 जनवरी 2027'}</strong>
+            </p>
           </div>
-          <h2 className="text-2xl font-extrabold text-white">
-            सनराइज प्रतिभा खोज परीक्षा 2028 (प्रबंधन)
-          </h2>
-          <p className="text-slate-200 text-xs sm:text-sm mt-1">
-            एडमिट कार्ड: <strong>{config.admit_card_date || '1 जनवरी 2027'}</strong> | परीक्षा:{' '}
-            <strong>{config.exam_date}</strong> | रिजल्ट: <strong>{config.result_date || '6 जनवरी 2027'}</strong>
-          </p>
+
+          <button
+            onClick={fetchData}
+            className="self-start md:self-center p-2.5 bg-white/10 hover:bg-white/20 rounded-xl text-slate-200 transition-all flex items-center gap-1.5 text-xs font-semibold"
+            title="Refresh"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
         </div>
 
+        {/* Action Toolbar */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setShowConfigModal(true)}
-            className="px-3.5 py-2 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5"
+            className="px-3 py-2 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5"
           >
-            <Calendar className="w-4 h-4 text-[#f5a623]" />
+            <Calendar className="w-3.5 h-3.5 text-[#f5a623]" />
             <span>तिथि व सेटिंग्स</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setBulkDate(config.exam_date || '');
+              setBulkShift('');
+              setShowBulkModal(true);
+            }}
+            className="px-3 py-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>2-दिन डेट/शिफ्ट सेट करें</span>
+          </button>
+
+          <button
+            onClick={handleDownloadMarksTemplate}
+            className="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Marks Template CSV</span>
+          </button>
+
+          <button
+            onClick={() => csvInputRef.current?.click()}
+            disabled={uploadingCsv}
+            className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow disabled:opacity-60"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>{uploadingCsv ? 'अपलोड...' : 'Upload Marks CSV'}</span>
           </button>
 
           <button
             onClick={handleRecalculateRanks}
             disabled={calculatingRanks}
-            className="px-3.5 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow disabled:opacity-60"
+            className="px-3 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow disabled:opacity-60"
           >
-            <Calculator className="w-4 h-4" />
+            <Calculator className="w-3.5 h-3.5" />
             <span>{calculatingRanks ? 'रैंक बन रही...' : 'कक्षा-वार रैंक निकालें'}</span>
           </button>
 
           <button
             onClick={handleExportCSV}
-            className="px-3.5 py-2 bg-green-600 hover:bg-green-700 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow"
+            className="px-3 py-2 bg-green-700 hover:bg-green-800 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 shadow"
           >
-            <FileSpreadsheet className="w-4 h-4" />
+            <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Excel/CSV</span>
           </button>
 
           <button
             onClick={handlePrintAttendanceSheet}
-            className="px-3.5 py-2 bg-[#f5a623] hover:bg-[#d48806] text-[#0f2a5c] rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow"
+            className="px-3 py-2 bg-[#f5a623] hover:bg-[#d48806] text-[#0f2a5c] rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow"
           >
-            <Printer className="w-4 h-4" />
-            <span>अटेंडेंस शीट</span>
-          </button>
-
-          <button
-            onClick={fetchData}
-            className="p-2 bg-white/10 hover:bg-white/20 rounded-xl text-slate-200 transition-all"
-            title="Refresh"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <Printer className="w-3.5 h-3.5" />
+            <span>अटेंडेंस शीट (Photo+ID)</span>
           </button>
         </div>
       </div>
 
-      {/* PHASE RELEASE CONTROLS (1 Jan Admit Card | 6 Jan Results) */}
+      {/* PHASE RELEASE CONTROLS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div
           className={`rounded-xl p-4 border-2 flex items-center justify-between gap-3 ${
-            config.admit_card_released
-              ? 'bg-green-50 border-green-400'
-              : 'bg-amber-50 border-amber-300'
+            config.admit_card_released ? 'bg-green-50 border-green-400' : 'bg-amber-50 border-amber-300'
           }`}
         >
           <div>
@@ -342,7 +669,7 @@ export default function AdminSTSE() {
               {config.admit_card_released ? (
                 <>
                   <Unlock className="w-4 h-4 text-green-700" />
-                  <span className="text-green-800">LIVE — छात्र डाउनलोड कर सकते हैं</span>
+                  <span className="text-green-800">LIVE — स्वीकृत छात्र डाउनलोड कर सकते हैं</span>
                 </>
               ) : (
                 <>
@@ -356,9 +683,7 @@ export default function AdminSTSE() {
             disabled={togglingPhase}
             onClick={() => handleTogglePhase('admit_card_released')}
             className={`px-4 py-2 rounded-lg text-xs font-bold text-white transition-all shrink-0 ${
-              config.admit_card_released
-                ? 'bg-amber-600 hover:bg-amber-700'
-                : 'bg-green-700 hover:bg-green-800'
+              config.admit_card_released ? 'bg-amber-600 hover:bg-amber-700' : 'bg-green-700 hover:bg-green-800'
             }`}
           >
             {config.admit_card_released ? 'लॉक करें' : 'LIVE करें'}
@@ -367,9 +692,7 @@ export default function AdminSTSE() {
 
         <div
           className={`rounded-xl p-4 border-2 flex items-center justify-between gap-3 ${
-            config.results_released
-              ? 'bg-green-50 border-green-400'
-              : 'bg-slate-50 border-slate-300'
+            config.results_released ? 'bg-green-50 border-green-400' : 'bg-slate-50 border-slate-300'
           }`}
         >
           <div>
@@ -394,9 +717,7 @@ export default function AdminSTSE() {
             disabled={togglingPhase}
             onClick={() => handleTogglePhase('results_released')}
             className={`px-4 py-2 rounded-lg text-xs font-bold text-white transition-all shrink-0 ${
-              config.results_released
-                ? 'bg-amber-600 hover:bg-amber-700'
-                : 'bg-[#0f2a5c] hover:bg-[#1a3a7a]'
+              config.results_released ? 'bg-amber-600 hover:bg-amber-700' : 'bg-[#0f2a5c] hover:bg-[#1a3a7a]'
             }`}
           >
             {config.results_released ? 'लॉक करें' : 'रिजल्ट LIVE करें'}
@@ -404,49 +725,61 @@ export default function AdminSTSE() {
         </div>
       </div>
 
-      {/* Stats Counter Row (Class-wise) */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-[11px] font-semibold">कुल रजिस्ट्रेशन</span>
-            <Users className="w-4 h-4 text-blue-600" />
+      {/* Stats Row */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        <div className="bg-white rounded-xl p-3 border border-slate-200 shadow-sm">
+          <div className="text-[10px] font-bold text-slate-500 uppercase">Active</div>
+          <div className="text-xl font-black text-[#0f2a5c]">{totalActive}</div>
+        </div>
+        <div className="bg-white rounded-xl p-3 border border-slate-200 shadow-sm">
+          <div className="text-[10px] font-bold text-slate-500 uppercase">Class 8th</div>
+          <div className="text-xl font-black text-indigo-700">{class8Count}</div>
+        </div>
+        <div className="bg-white rounded-xl p-3 border border-slate-200 shadow-sm">
+          <div className="text-[10px] font-bold text-slate-500 uppercase">Class 9th</div>
+          <div className="text-xl font-black text-purple-700">{class9Count}</div>
+        </div>
+        <div className="bg-white rounded-xl p-3 border border-slate-200 shadow-sm">
+          <div className="text-[10px] font-bold text-slate-500 uppercase">Class 10th</div>
+          <div className="text-xl font-black text-amber-600">{class10Count}</div>
+        </div>
+        <div className="bg-white rounded-xl p-3 border border-slate-200 shadow-sm">
+          <div className="text-[10px] font-bold text-slate-500 uppercase">Checked</div>
+          <div className="text-xl font-black text-green-600">{evaluatedCount}</div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSelectedStatus(selectedStatus === 'suspect' ? 'all' : 'suspect')}
+          className={`text-left rounded-xl p-3 border shadow-sm transition-all ${
+            selectedStatus === 'suspect' ? 'bg-amber-100 border-amber-500' : 'bg-white border-amber-200 hover:bg-amber-50'
+          }`}
+        >
+          <div className="text-[10px] font-bold text-amber-700 uppercase flex items-center gap-1">
+            <AlertTriangle className="w-3 h-3" /> Suspects
           </div>
-          <div className="text-2xl font-black text-[#0f2a5c]">{totalCount}</div>
-        </div>
-
-        <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
-          <div className="text-[11px] font-semibold text-slate-500 mb-1">Class 8th</div>
-          <div className="text-2xl font-black text-indigo-700">{class8Count}</div>
-        </div>
-
-        <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
-          <div className="text-[11px] font-semibold text-slate-500 mb-1">Class 9th</div>
-          <div className="text-2xl font-black text-purple-700">{class9Count}</div>
-        </div>
-
-        <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
-          <div className="text-[11px] font-semibold text-slate-500 mb-1">Class 10th</div>
-          <div className="text-2xl font-black text-amber-600">{class10Count}</div>
-        </div>
-
-        <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between text-slate-500 mb-1">
-            <span className="text-[11px] font-semibold">कॉपी जांची गईं</span>
-            <Award className="w-4 h-4 text-green-600" />
+          <div className="text-xl font-black text-amber-700">{suspectCount}</div>
+        </button>
+        <button
+          type="button"
+          onClick={() => setSelectedStatus(selectedStatus === 'rejected' ? 'all' : 'rejected')}
+          className={`text-left rounded-xl p-3 border shadow-sm transition-all ${
+            selectedStatus === 'rejected' ? 'bg-red-100 border-red-500' : 'bg-white border-red-200 hover:bg-red-50'
+          }`}
+        >
+          <div className="text-[10px] font-bold text-red-700 uppercase flex items-center gap-1">
+            <Ban className="w-3 h-3" /> Rejected
           </div>
-          <div className="text-2xl font-black text-green-600">
-            {evaluatedCount} / {totalCount}
-          </div>
-        </div>
+          <div className="text-xl font-black text-red-700">{rejectedCount}</div>
+        </button>
       </div>
 
       {/* Search & Filters */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-3">
-        <div className="relative w-full lg:w-80">
+        <div className="relative w-full lg:w-72">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="नाम, रोल नंबर, मोबाइल या स्कूल खोजें..."
+            placeholder="नाम, रोल, मोबाइल, तारीख खोजें..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-[#0f2a5c]"
@@ -455,11 +788,22 @@ export default function AdminSTSE() {
 
         <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
           <select
+            value={selectedStatus}
+            onChange={(e) => setSelectedStatus(e.target.value as any)}
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white"
+          >
+            <option value="all">सभी स्टेटस (All)</option>
+            <option value="active">स्वीकृत (Active Only)</option>
+            <option value="suspect">संदिग्ध / डुप्लिकेट</option>
+            <option value="rejected">अस्वीकृत (Rejected)</option>
+          </select>
+
+          <select
             value={selectedClass}
             onChange={(e) => setSelectedClass(e.target.value)}
             className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white"
           >
-            <option value="all">सभी कक्षाएं (All Classes)</option>
+            <option value="all">सभी कक्षाएं</option>
             <option value="8th">Class 8th</option>
             <option value="9th">Class 9th</option>
             <option value="10th">Class 10th</option>
@@ -478,7 +822,7 @@ export default function AdminSTSE() {
           <select
             value={selectedSchool}
             onChange={(e) => setSelectedSchool(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white max-w-[210px]"
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white max-w-[180px]"
           >
             <option value="all">सभी स्कूल</option>
             {uniqueSchools.map((sch) => (
@@ -494,14 +838,14 @@ export default function AdminSTSE() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                <th className="py-3 px-4">रोल नंबर</th>
-                <th className="py-3 px-4">छात्र व पिता</th>
-                <th className="py-3 px-4">कक्षा / शिफ्ट</th>
-                <th className="py-3 px-4">मोबाइल</th>
-                <th className="py-3 px-4">स्कूल व गांव</th>
-                <th className="py-3 px-4 text-center">अंक / 50</th>
-                <th className="py-3 px-4 text-center">कक्षा रैंक</th>
-                <th className="py-3 px-4 text-right">PDF / कार्रवाई</th>
+                <th className="py-3 px-3">रोल नंबर</th>
+                <th className="py-3 px-3">छात्र व स्टेटस</th>
+                <th className="py-3 px-3">कक्षा / डेट / शिफ्ट</th>
+                <th className="py-3 px-3">मोबाइल</th>
+                <th className="py-3 px-3">स्कूल व गांव</th>
+                <th className="py-3 px-3 text-center">अंक / 50</th>
+                <th className="py-3 px-3 text-center">रैंक / छूट</th>
+                <th className="py-3 px-3 text-right">PDF / कंट्रोल</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
@@ -514,17 +858,28 @@ export default function AdminSTSE() {
               ) : (
                 filtered.map((r) => {
                   const marks = r.marks_obtained;
-                  const isEditing = editingId === r.id;
+                  const isEditingMarks = editingMarksId === r.id;
+                  const isRejected = r.status === 'rejected';
+                  const dupLabels = getDuplicateLabels(r);
                   const clsShort = (r.class_target || 'Class 10th').split(' (')[0];
 
                   return (
-                    <tr key={r.id || r.roll_number} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-4 font-extrabold text-[#0f2a5c] whitespace-nowrap">
+                    <tr
+                      key={r.id || r.roll_number}
+                      className={`transition-colors ${
+                        isRejected
+                          ? 'bg-red-50/60 opacity-80'
+                          : dupLabels.length > 0
+                          ? 'bg-amber-50/40 hover:bg-amber-50/70'
+                          : 'hover:bg-slate-50/70'
+                      }`}
+                    >
+                      <td className="py-3 px-3 font-extrabold text-[#0f2a5c] whitespace-nowrap">
                         {r.roll_number}
                       </td>
 
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2.5">
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-2">
                           {r.photo_base64 ? (
                             <img
                               src={r.photo_base64}
@@ -532,21 +887,37 @@ export default function AdminSTSE() {
                               className="w-8 h-10 object-cover rounded border border-slate-300 shrink-0"
                             />
                           ) : (
-                            <div className="w-8 h-10 rounded border border-dashed border-slate-300 bg-slate-100 flex items-center justify-center text-[9px] text-slate-400 shrink-0">
+                            <div className="w-8 h-10 rounded border border-dashed border-slate-300 bg-slate-100 flex items-center justify-center text-[8px] text-slate-400 shrink-0">
                               No Pic
                             </div>
                           )}
                           <div>
                             <div className="font-bold text-slate-900">{r.student_name}</div>
                             <div className="text-[11px] text-slate-500">पिता: {r.father_name}</div>
+                            <div className="flex flex-wrap gap-1 mt-0.5">
+                              {isRejected && (
+                                <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[9px] font-bold">
+                                  REJECTED{r.rejection_reason ? `: ${r.rejection_reason}` : ''}
+                                </span>
+                              )}
+                              {dupLabels.map((lbl) => (
+                                <span
+                                  key={lbl}
+                                  className="px-1.5 py-0.5 rounded bg-amber-200 text-amber-900 text-[9px] font-bold"
+                                >
+                                  {lbl}
+                                </span>
+                              ))}
+                            </div>
                           </div>
                         </div>
                       </td>
 
-                      <td className="py-3 px-4 whitespace-nowrap">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <div className="font-bold text-[#0f2a5c]">{clsShort}</div>
+                        <div className="text-[10px] text-slate-600">{r.exam_date || config.exam_date}</div>
                         <span
-                          className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`inline-block mt-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
                             r.shift_preference?.includes('Shift 1')
                               ? 'bg-amber-100 text-amber-800'
                               : 'bg-purple-100 text-purple-800'
@@ -556,22 +927,22 @@ export default function AdminSTSE() {
                         </span>
                       </td>
 
-                      <td className="py-3 px-4 whitespace-nowrap">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <div className="font-medium text-slate-800">{r.phone}</div>
                         {r.whatsapp && r.whatsapp !== r.phone && (
-                          <div className="text-[11px] text-green-600 font-semibold">WA: {r.whatsapp}</div>
+                          <div className="text-[10px] text-green-600 font-semibold">WA: {r.whatsapp}</div>
                         )}
                       </td>
 
-                      <td className="py-3 px-4 max-w-[190px]">
+                      <td className="py-3 px-3 max-w-[170px]">
                         <div className="truncate font-medium text-slate-800" title={r.school_name}>
                           {r.school_name}
                         </div>
                         <div className="text-[11px] text-slate-500">{r.village_area}</div>
                       </td>
 
-                      <td className="py-3 px-4 text-center whitespace-nowrap">
-                        {isEditing ? (
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                        {isEditingMarks ? (
                           <div className="flex items-center justify-center gap-1">
                             <input
                               type="number"
@@ -591,67 +962,98 @@ export default function AdminSTSE() {
                             </button>
                           </div>
                         ) : (
-                          <div className="flex items-center justify-center gap-1.5">
+                          <div className="flex items-center justify-center gap-1">
                             {typeof marks === 'number' ? (
                               <span className="font-extrabold text-sm text-[#0f2a5c]">{marks}</span>
                             ) : (
                               <span className="text-slate-400 italic text-[11px]">-</span>
                             )}
-                            <button
-                              onClick={() => {
-                                setEditingId(r.id || null);
-                                setMarksInput(typeof marks === 'number' ? String(marks) : '');
-                              }}
-                              className="p-1 text-slate-400 hover:text-blue-600 rounded"
-                              title="Enter Marks"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
+                            {!isRejected && (
+                              <button
+                                onClick={() => {
+                                  setEditingMarksId(r.id || null);
+                                  setMarksInput(typeof marks === 'number' ? String(marks) : '');
+                                }}
+                                className="p-1 text-slate-400 hover:text-blue-600 rounded"
+                                title="Enter Marks"
+                              >
+                                <Edit2 className="w-3 h-3" />
+                              </button>
+                            )}
                           </div>
                         )}
                       </td>
 
-                      <td className="py-3 px-4 text-center whitespace-nowrap">
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
                         {r.rank ? (
                           <span
-                            className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-black ${
-                              r.rank <= 10
-                                ? 'bg-amber-500 text-white shadow-sm'
-                                : 'bg-slate-100 text-slate-700'
+                            className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-black ${
+                              r.rank <= 10 ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-700'
                             }`}
                           >
-                            #{r.rank}{r.rank <= 10 ? ' (Top 10)' : ''}
+                            #{r.rank}{r.rank <= 10 ? ' Top10' : ''}
                           </span>
                         ) : (
                           <span className="text-slate-300 text-[11px]">-</span>
                         )}
+                        {r.scholarship_percentage ? (
+                          <div className="text-[10px] font-bold text-green-700 mt-0.5">
+                            {r.scholarship_percentage}% OFF
+                          </div>
+                        ) : null}
                       </td>
 
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1">
                           <button
-                            onClick={() => generateAdmitCardPDF(r, config)}
-                            className="px-2 py-1 bg-slate-100 hover:bg-[#0f2a5c] hover:text-white text-slate-700 rounded text-[11px] font-semibold transition-all inline-flex items-center gap-1"
-                            title="Admit Card PDF"
+                            onClick={() => setEditStudent({ ...r })}
+                            className="p-1 text-slate-500 hover:text-[#0f2a5c] hover:bg-blue-50 rounded"
+                            title="Edit Details / Date / Scholarship"
                           >
-                            <Download className="w-3 h-3" />
-                            <span>Admit</span>
+                            <SlidersHorizontal className="w-3.5 h-3.5" />
                           </button>
-                          {typeof marks === 'number' && (
+
+                          {!isRejected && (
                             <button
-                              onClick={() => generateResultCardPDF(r, config)}
-                              className="px-2 py-1 bg-green-50 hover:bg-green-700 hover:text-white text-green-800 rounded text-[11px] font-semibold transition-all inline-flex items-center gap-1"
-                              title="Result Scorecard PDF"
+                              onClick={() => generateAdmitCardPDF(r, config)}
+                              className="px-1.5 py-1 bg-slate-100 hover:bg-[#0f2a5c] hover:text-white text-slate-700 rounded text-[10px] font-semibold inline-flex items-center gap-0.5"
+                              title="Admit Card PDF"
                             >
-                              <FileText className="w-3 h-3" />
-                              <span>Result</span>
+                              <Download className="w-3 h-3" />
+                              <span>Admit</span>
                             </button>
                           )}
+
+                          {!isRejected && typeof marks === 'number' && (
+                            <button
+                              onClick={() => generateResultCardPDF(r, config)}
+                              className="px-1.5 py-1 bg-green-50 hover:bg-green-700 hover:text-white text-green-800 rounded text-[10px] font-semibold inline-flex items-center gap-0.5"
+                              title="Result PDF"
+                            >
+                              <FileText className="w-3 h-3" />
+                              <span>Res</span>
+                            </button>
+                          )}
+
+                          {r.id && (
+                            <button
+                              onClick={() => handleRejectToggle(r)}
+                              className={`p-1 rounded transition-all ${
+                                isRejected
+                                  ? 'text-green-700 hover:bg-green-100'
+                                  : 'text-amber-600 hover:bg-amber-100'
+                              }`}
+                              title={isRejected ? 'Re-Approve Student' : 'Reject (Fraud / Duplicate)'}
+                            >
+                              {isRejected ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
+                            </button>
+                          )}
+
                           {r.id && (
                             <button
                               onClick={() => handleDelete(r)}
-                              className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-all"
-                              title="Delete"
+                              className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded"
+                              title="Delete Permanently"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -667,7 +1069,199 @@ export default function AdminSTSE() {
         </div>
       </div>
 
-      {/* Edit Config Modal */}
+      {/* BULK DATE / SHIFT MODAL (For 2-Day Exam Scheduling) */}
+      {showBulkModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <h3 className="text-lg font-bold text-[#0f2a5c] mb-1">2-दिन डेट / शिफ्ट बल्क सेट करें</h3>
+            <p className="text-xs text-slate-500 mb-4">
+              यह बदलाव अभी फिल्टर में दिख रहे{' '}
+              <strong>{filtered.filter((r) => r.status !== 'rejected').length} सक्रिय छात्रों</strong> पर लागू होगा।
+            </p>
+            <form onSubmit={handleBulkAssign} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">नई परीक्षा तिथि (Exam Date)</label>
+                <input
+                  type="text"
+                  placeholder="उदा: 3 जनवरी 2027 (रविवार) या 4 जनवरी 2027 (सोमवार)"
+                  value={bulkDate}
+                  onChange={(e) => setBulkDate(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">नई शिफ्ट (वैकल्पिक)</label>
+                <select
+                  value={bulkShift}
+                  onChange={(e) => setBulkShift(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white"
+                >
+                  <option value="">-- शिफ्ट न बदलें --</option>
+                  {(config.shifts || ['Shift 1: 09:30 AM - 10:30 AM', 'Shift 2: 11:30 AM - 12:30 PM']).map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowBulkModal(false)}
+                  className="px-4 py-2 border border-slate-300 rounded-xl text-sm font-semibold"
+                >
+                  रद्द करें
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingBulk}
+                  className="px-5 py-2 bg-[#0f2a5c] text-white rounded-xl text-sm font-bold"
+                >
+                  {savingBulk ? 'अपडेट...' : 'लागू करें'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* INDIVIDUAL STUDENT EDIT MODAL */}
+      {editStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <h3 className="text-lg font-bold text-[#0f2a5c] mb-4">
+              छात्र विवरण एडिट करें ({editStudent.roll_number})
+            </h3>
+            <form onSubmit={handleSaveStudentEdit} className="space-y-3 text-sm">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">छात्र का नाम</label>
+                  <input
+                    value={editStudent.student_name}
+                    onChange={(e) => setEditStudent({ ...editStudent, student_name: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">पिता का नाम</label>
+                  <input
+                    value={editStudent.father_name}
+                    onChange={(e) => setEditStudent({ ...editStudent, father_name: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">मोबाइल</label>
+                  <input
+                    value={editStudent.phone}
+                    onChange={(e) => setEditStudent({ ...editStudent, phone: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">कक्षा</label>
+                  <select
+                    value={editStudent.class_target || CLASS_OPTIONS[2]}
+                    onChange={(e) => setEditStudent({ ...editStudent, class_target: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+                  >
+                    {CLASS_OPTIONS.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">परीक्षा तिथि (Per-Student)</label>
+                  <input
+                    value={editStudent.exam_date || ''}
+                    onChange={(e) => setEditStudent({ ...editStudent, exam_date: e.target.value })}
+                    placeholder="उदा: 3 जनवरी 2027 (रविवार)"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">शिफ्ट</label>
+                  <select
+                    value={editStudent.shift_preference || ''}
+                    onChange={(e) => setEditStudent({ ...editStudent, shift_preference: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+                  >
+                    {(config.shifts || ['Shift 1: 09:30 AM - 10:30 AM', 'Shift 2: 11:30 AM - 12:30 PM']).map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Scholarship % (Manual)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={editStudent.scholarship_percentage ?? ''}
+                    onChange={(e) =>
+                      setEditStudent({
+                        ...editStudent,
+                        scholarship_percentage: e.target.value === '' ? undefined : parseFloat(e.target.value),
+                      })
+                    }
+                    placeholder="0-100"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">स्टेटस</label>
+                  <select
+                    value={editStudent.status || 'registered'}
+                    onChange={(e) => setEditStudent({ ...editStudent, status: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
+                  >
+                    <option value="registered">Registered (Approved)</option>
+                    <option value="evaluated">Evaluated (Marks Done)</option>
+                    <option value="rejected">Rejected (Blocked)</option>
+                  </select>
+                </div>
+              </div>
+
+              {editStudent.status === 'rejected' && (
+                <div>
+                  <label className="block text-xs font-bold text-red-700 mb-1">Reject कारण</label>
+                  <input
+                    value={editStudent.rejection_reason || ''}
+                    onChange={(e) => setEditStudent({ ...editStudent, rejection_reason: e.target.value })}
+                    className="w-full px-3 py-2 border border-red-300 rounded-lg"
+                  />
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setEditStudent(null)}
+                  className="px-4 py-2 border border-slate-300 rounded-xl font-semibold"
+                >
+                  रद्द करें
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingStudent}
+                  className="px-5 py-2 bg-[#0f2a5c] text-white rounded-xl font-bold"
+                >
+                  {savingStudent ? 'सेव...' : 'अपडेट करें'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* GLOBAL CONFIG MODAL */}
       {showConfigModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
@@ -675,51 +1269,36 @@ export default function AdminSTSE() {
               <Calendar className="w-5 h-5 text-[#f5a623]" />
               <span>STSE 2028 परीक्षा तिथियां व सेटिंग्स</span>
             </h3>
-
             <form onSubmit={handleSaveConfig} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">
-                  एडमिट कार्ड जारी तिथि (Admit Card Date)
-                </label>
+                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">एडमिट कार्ड तिथि</label>
                 <input
                   type="text"
-                  placeholder="उदा: 1 जनवरी 2027"
                   value={configForm.admit_card_date || ''}
                   onChange={(e) => setConfigForm({ ...configForm, admit_card_date: e.target.value })}
                   className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm"
                 />
               </div>
-
               <div>
-                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">
-                  परीक्षा की तारीख (Exam Date)
-                </label>
+                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">डिफ़ॉल्ट परीक्षा तिथि</label>
                 <input
                   type="text"
-                  placeholder="उदा: 3 जनवरी 2027 (रविवार)"
                   value={configForm.exam_date || ''}
                   onChange={(e) => setConfigForm({ ...configForm, exam_date: e.target.value })}
                   className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm"
                 />
               </div>
-
               <div>
-                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">
-                  रिजल्ट घोषणा तिथि (Result Date)
-                </label>
+                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">रिजल्ट तिथि</label>
                 <input
                   type="text"
-                  placeholder="उदा: 6 जनवरी 2027"
                   value={configForm.result_date || ''}
                   onChange={(e) => setConfigForm({ ...configForm, result_date: e.target.value })}
                   className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm"
                 />
               </div>
-
               <div>
-                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">
-                  परीक्षा केंद्र (Venue Address)
-                </label>
+                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">परीक्षा केंद्र</label>
                 <textarea
                   rows={2}
                   value={configForm.venue || ''}
@@ -727,11 +1306,8 @@ export default function AdminSTSE() {
                   className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm"
                 />
               </div>
-
               <div>
-                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">
-                  परीक्षा शिफ्ट 1
-                </label>
+                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">शिफ्ट 1</label>
                 <input
                   type="text"
                   value={configForm.shifts?.[0] || ''}
@@ -743,11 +1319,8 @@ export default function AdminSTSE() {
                   className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm"
                 />
               </div>
-
               <div>
-                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">
-                  परीक्षा शिफ्ट 2
-                </label>
+                <label className="block text-xs font-bold uppercase text-slate-700 mb-1">शिफ्ट 2</label>
                 <input
                   type="text"
                   value={configForm.shifts?.[1] || ''}
@@ -759,21 +1332,20 @@ export default function AdminSTSE() {
                   className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm"
                 />
               </div>
-
               <div className="flex justify-end gap-2 pt-3">
                 <button
                   type="button"
                   onClick={() => setShowConfigModal(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-xl text-sm font-semibold hover:bg-slate-50"
+                  className="px-4 py-2 border border-slate-300 rounded-xl text-sm font-semibold"
                 >
                   रद्द करें
                 </button>
                 <button
                   type="submit"
                   disabled={savingConfig}
-                  className="px-5 py-2 bg-[#0f2a5c] text-white rounded-xl text-sm font-bold hover:bg-[#153e75]"
+                  className="px-5 py-2 bg-[#0f2a5c] text-white rounded-xl text-sm font-bold"
                 >
-                  {savingConfig ? 'सेव हो रहा है...' : 'सेव करें'}
+                  {savingConfig ? 'सेव...' : 'सेव करें'}
                 </button>
               </div>
             </form>
